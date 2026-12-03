@@ -685,3 +685,37 @@ a sandbox that would break the permission model.
 Status
 
 Proposed
+
+---
+
+## ADR-0018
+
+Release app tests (spec `specs/011-release-app-tests/`). Decided with the maintainer.
+
+1. **The release checklist's mechanical steps become automated tests of the real app,** driven
+   through WebDriver (`tauri-driver` with WebKitGTK's driver) and written with WebdriverIO in
+   `desktop/app-tests/`, next to the browser checks. Playwright, used for those, cannot drive
+   WebKitGTK.
+2. **Run only on the maintainer's machines, by name.** `npm run app-tests` on the Fedora
+   computer and the test machines of spec 010. Never in CI and never with the other tests: no
+   workflow calls them, `npm test`, `npm run e2e` and `cargo test` do not collect them, and the
+   runner refuses to start when `CI` is set.
+3. **Results kept under `~/ai-local/release/v<version>/`,** one `run-<date>-<time>` folder per
+   run with the test workspace, the app's settings, the Trash of the delete checks and the
+   report. The tests never read or write the real workspace or settings, delete nothing, and
+   download nothing.
+4. **Real Ollama and Podman**, as on the machines people use; a missing model or image skips the
+   checks that need it.
+5. **The checklist keeps a short manual part** for what a test cannot judge: the menu entry, how
+   the window looks, the desktop's Trash view, a graphics card.
+
+Reason
+
+Each release repeats about 60 manual steps on four machines, most of them mechanical. Tests of
+the real, installed app repeat them exactly and leave the person the checks only a person can
+make. Running them on the maintainer's own machines keeps real Ollama, Podman and desktops in
+the loop without downloading models in CI.
+
+Status
+
+Proposed
