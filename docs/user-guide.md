@@ -17,6 +17,7 @@ Everything AI Workspace does, for the person using it. To install, update or rem
 - [Validation](#validation)
 - [Choosing the workspace folder](#choosing-the-workspace-folder)
 - [When something goes wrong](#when-something-goes-wrong)
+  - [Finding the cause of an error](#finding-the-cause-of-an-error)
 - [Privacy](#privacy)
 
 ## The workspace
@@ -296,8 +297,31 @@ standard folders and `Config/workspace.toml`.
 | "Ollama stopped answering" | Ollama was stopped during the chat. **End session** and **Start session** (the app starts Ollama again when nothing runs), then **Retry**. |
 | After you grant a file mid-chat, the model still says it cannot see it, although the context list shows it | The model is repeating its own earlier answers from this chat (small models do this most). **End session**, **Start session**, grant the file again on **Permissions** (grants last for one session), and ask again before anything else. |
 | A note is missing from the context list | It may not be `.md`, its name may look like a secret, or it did not fit: ask about it by name, or use a model with a larger context window. |
+| "No answer: request to the AI runtime failed: … status code 500" | Ollama itself failed, for example while loading the model. Its own message says why: see [Finding the cause of an error](#finding-the-cause-of-an-error). |
 | "…validation has blocking issues" | Open **Validation** on Whole workspace and fix what it lists. |
 | "Already exists" | Pick another name, or rename or archive the other project first. |
+
+### Finding the cause of an error
+
+The app shows what went wrong in the window. When the cause is inside Ollama, Ollama's own
+messages say more. Where they are depends on which Ollama answers (the line above the context
+list in a chat says which):
+
+- **An Ollama that was already running** (the chat says so), usually the system service
+  Ollama's Linux installer sets up: `sudo journalctl -u ollama -n 50` shows its recent messages, and
+  `ollama run <model> "hello"` tries the model directly and prints any error.
+- **Ollama started by the app** (no service running; the chat says it started Ollama): its
+  messages go to the terminal the app was started from. Close the app, run `ai-workspace` in a
+  terminal, and repeat what failed.
+- **Ollama in Podman**: `podman logs ai-workspace-ollama` while the session is open.
+
+Common causes in Ollama's messages: not enough memory for the model (choose a smaller one), a
+processor without the instructions Ollama needs (in a virtual machine, give it the host's
+processor model, "host-passthrough" in virt-manager), or a damaged download (`ollama rm <model>`,
+then `ollama pull <model>`).
+
+The app's own records are in the workspace's `Logs/` folder: `permissions-events.log` lists every
+grant, refusal and revocation. The app keeps no other log, and sends nothing anywhere.
 
 ## Privacy
 
