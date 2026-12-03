@@ -27,6 +27,7 @@ if (process.env.CI) {
 }
 
 const options = parse(process.argv.slice(2));
+checkTools();
 const app = findApp(options.app);
 const version = options.version ?? findVersion(app, options.app !== undefined);
 const run = makeRunFolder(version);
@@ -179,18 +180,29 @@ function makeRunFolder(forVersion) {
   return folders;
 }
 
-async function startTauriDriver(env) {
-  for (const [tool, setup] of [
-    ["tauri-driver", "cargo install tauri-driver --locked"],
-    ["WebKitWebDriver", "the WebKitGTK WebDriver package (see app-tests/README.md)"],
-  ]) {
+/** Stops before anything is created when a tool the tests need is missing. */
+function checkTools() {
+  const tools = [
+    ["tauri-driver", "install it with `cargo install tauri-driver --locked`"],
+    [
+      "WebKitWebDriver",
+      "install WebKitGTK's WebDriver: `sudo dnf install webkitgtk6.0` on Fedora, `sudo apt install webkit2gtk-driver` on Ubuntu and Debian (see app-tests/README.md)",
+    ],
+  ];
+  if (options.hidden) tools.push(["xvfb-run", "install Xvfb for --hidden (see app-tests/README.md)"]);
+  let missing = false;
+  for (const [tool, setup] of tools) {
     try {
       execFileSync("sh", ["-c", `command -v ${tool}`], { stdio: "ignore" });
     } catch {
-      console.error(`${tool} is not installed: ${setup}.`);
-      process.exit(2);
+      console.error(`${tool} was not found: ${setup}.`);
+      missing = true;
     }
   }
+  if (missing) process.exit(2);
+}
+
+async function startTauriDriver(env) {
   const command = options.hidden ? ["xvfb-run", "-a", "tauri-driver"] : ["tauri-driver"];
   const child = spawn(command[0], [...command.slice(1), "--port", String(options.port)], {
     env,

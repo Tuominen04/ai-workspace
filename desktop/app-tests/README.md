@@ -15,8 +15,9 @@ never in CI, and never with `npm test`, `npm run e2e` or `cargo test`.
 
 3. WebKitGTK's WebDriver, `WebKitWebDriver`:
    - Ubuntu, Debian: `sudo apt install webkit2gtk-driver`
-   - Fedora: usually part of `webkit2gtk4.1`; if `command -v WebKitWebDriver` finds nothing,
-     `dnf provides '*/WebKitWebDriver'` names the package.
+   - Fedora: `sudo dnf install webkitgtk6.0`. Fedora ships `WebKitWebDriver` only with the GTK 4
+     build of WebKitGTK; it drives the app's GTK 3 build (`webkit2gtk4.1`) of the same WebKit
+     release.
    - openSUSE: `zypper search --provides WebKitWebDriver` names the package.
 4. For `--hidden` only: Xvfb (`xvfb` on Ubuntu and Debian, `xorg-x11-server-Xvfb` on Fedora,
    `xvfb-run` on openSUSE).
