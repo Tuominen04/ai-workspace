@@ -39,7 +39,11 @@ Menu names follow GitHub's current layout and may move.
   - **Require status checks to pass**, **Require branches to be up to date**: `check`,
     `desktop-shell`, `desktop-interface`, `desktop-e2e` (CI), `rust`, `npm` (Audit); after the
     repository is public and CodeQL has run once, also `analyze (rust)` and
-    `analyze (javascript-typescript)`.
+    `analyze (javascript-typescript)`. A documentation-only pull request still reports all of
+    these: the jobs skip themselves (CI, Audit) or their steps (CodeQL) after
+    `.github/workflows/changes.yml` finds only documentation, and a skipped job counts as
+    passed. So the workflows must not use `paths-ignore`, which would leave required checks
+    waiting forever.
 - [ ] **New tag ruleset** `release tags`, **Active**, target pattern `v*`.
   - **Bypass list**: Repository admin, **Always**.
   - **Restrict creations**, **Restrict updates**, **Restrict deletions**. A `v*` tag starts the
