@@ -5,6 +5,12 @@ Questions go to [Discussions](https://github.com/Tuominen04/ai-workspace/discuss
 security problems to a private report (see `SECURITY.md`). Pull requests are welcome; every one
 is reviewed and merged by the maintainer, and the checks must pass first.
 
+A pull request that changes only documentation (Markdown and licence files outside `crates/` and
+`desktop/`) skips the build, test, audit and code-scanning work: the checks report as passed
+within a minute. Any other file, including a change to code comments, runs everything. Comments
+are not exempt because clippy checks Rust doc comments, doc comments can run as tests, and some
+comments (`eslint-disable`, `@ts-expect-error`) change what the tools do.
+
 - All new features start with a spec or clear written intent.
 - Documentation comes before implementation.
 - Keep pull requests focused on one meaningful feature.

@@ -1,0 +1,63 @@
+name: Changes
+
+# Called by CI, Audit and CodeQL: tells them whether a pull request changes anything besides
+# documentation, so they can skip their work for a documentation-only pull request while their
+# required checks still report (a skipped job counts as passed). Pushes to main and scheduled
+# runs always count as code, so main is always fully checked.
+#
+# Documentation means Markdown (*.md) and licence files (LICENSE*) outside crates/ and
+# desktop/: tests read Markdown files there, such as the 1.0 workspace fixture. Code comments
+# do not count: clippy checks doc comments, doc comments can run as tests, and some comments
+# (eslint-disable, @ts-expect-error) change what the tools do.
+#
+# Callers skip their work only when `code` is exactly "false": if this workflow fails, the output
+# is empty and everything runs, so a broken detection can never let a change through unchecked.
+
+on:
+  workflow_call:
+    outputs:
+      code:
+        description: '"true" unless this is a pull request that changes only documentation'
+        value: ${{ jobs.detect.outputs.code }}
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      # For a pull request this is its merge commit, whose first parent is the base branch, so
+      # the two-commit history is enough to list what the pull request changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      - name: Changed files
+        id: files
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A failed diff stops this job, so the output stays empty and everything runs.
+          files=$(git diff --name-only HEAD^1 HEAD)
+          code=false
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              crates/*|desktop/*) code=true ;;
+              *.md|LICENSE*|*/LICENSE*) ;;
+              *) code=true ;;
+            esac
+            echo "$file"
+          done <<< "$files"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = false ]; then
+            echo "::notice::Documentation only: the checks skip their work."
+          fi
