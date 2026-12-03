@@ -9,7 +9,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   // The browser checks run under Node, and hand functions to the page to run there.
   {
-    files: ["e2e/**/*.mjs"],
+    files: ["e2e/**/*.mjs", "app-tests/**/*.mjs"],
     languageOptions: { ecmaVersion: 2022, globals: { ...globals.node, ...globals.browser } },
   },
   {

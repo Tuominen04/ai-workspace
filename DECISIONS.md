@@ -693,9 +693,10 @@ Proposed
 Release app tests (spec `specs/011-release-app-tests/`). Decided with the maintainer.
 
 1. **The release checklist's mechanical steps become automated tests of the real app,** driven
-   through WebDriver (`tauri-driver` with WebKitGTK's driver) and written with WebdriverIO in
-   `desktop/app-tests/`, next to the browser checks. Playwright, used for those, cannot drive
-   WebKitGTK.
+   through WebDriver (`tauri-driver` with WebKitGTK's driver) from `desktop/app-tests/`, next to
+   the browser checks. Playwright, used for those, cannot drive WebKitGTK. The tests talk to
+   tauri-driver with a small WebDriver client of their own over plain HTTP: the few calls they
+   need do not justify WebdriverIO's dependency tree.
 2. **Run only on the maintainer's machines, by name.** `npm run app-tests` on the Fedora
    computer and the test machines of spec 010. Never in CI and never with the other tests: no
    workflow calls them, `npm test`, `npm run e2e` and `cargo test` do not collect them, and the

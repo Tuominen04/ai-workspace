@@ -6,7 +6,7 @@ The app does not change. The work is a test suite, its runner and the checklist.
 
 1. **Runner and first checks**
    - `desktop/app-tests/`: a runner script (`run.mjs`) that refuses to start when `CI` is set, reads the options, finds the app (installed command or `--app`) and its version, creates the run folder under `~/ai-local/release/v<version>/`, starts `tauri-driver`, starts the app with `XDG_CONFIG_HOME` (and `XDG_DATA_HOME` for the delete checks) pointing into the run folder, runs the checks in order and writes `report.md`.
-   - `npm run app-tests` in `desktop/package.json`; WebdriverIO as a development dependency.
+   - `npm run app-tests` in `desktop/package.json`; a small WebDriver client over plain HTTP (`webdriver.mjs`), so no new dependency.
    - Kept apart from the other tests: no `*.test.*` or `*.spec.*` file names (Vitest's pattern), the folder excluded in the Vitest configuration as well, not reached by `e2e/run.mjs`, and not named in any workflow.
    - First checks: no workspace and **Initialize**, choosing the workspace folder, creating a project.
    - `desktop/app-tests/README.md`: setup per distribution, options, where results go.
