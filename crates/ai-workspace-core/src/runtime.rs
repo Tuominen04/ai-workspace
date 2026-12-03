@@ -1,7 +1,7 @@
 use crate::config::{Gpu, PodmanSettings, Runtime};
 use crate::error::{AppError, Result};
 use serde::{Deserialize, Serialize};
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Read};
 use std::net::{SocketAddr, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::thread;
@@ -46,6 +46,12 @@ struct ChatRequest<'a> {
 }
 
 /// One line of a streamed chat reply.
+/// The body Ollama sends with an error status.
+#[derive(Deserialize)]
+struct ErrorBody {
+    error: String,
+}
+
 #[derive(Deserialize)]
 struct ChatChunk {
     #[serde(default)]
@@ -424,7 +430,7 @@ impl RuntimeManager {
         let text = ureq::get(&format!("{base_url}/api/tags"))
             .timeout(SHOW_REQUEST_TIMEOUT)
             .call()
-            .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?
+            .map_err(runtime_error)?
             .into_string()
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
         let parsed: TagsResponse = serde_json::from_str(&text)
@@ -479,6 +485,34 @@ fn request_failed(model: &str, error: ureq::Error) -> AppError {
             model: model.to_string(),
             pull_command: format!("ollama pull {model}"),
         },
+        other => runtime_error(other),
+    }
+}
+
+/// Longest error body read from Ollama; its messages are a sentence or two.
+const ERROR_BODY_LIMIT: u64 = 4096;
+
+/// Any other failed request. When Ollama answers with an error status it says why in the body
+/// (`{"error": "..."}`), for example that it could not start the model; that reason is kept,
+/// since the status code alone ("status code 500") tells the person nothing they can act on.
+fn runtime_error(error: ureq::Error) -> AppError {
+    match error {
+        ureq::Error::Status(code, response) => {
+            let url = response.get_url().to_string();
+            let mut body = String::new();
+            let _ = response
+                .into_reader()
+                .take(ERROR_BODY_LIMIT)
+                .read_to_string(&mut body);
+            let reason = serde_json::from_str::<ErrorBody>(&body)
+                .ok()
+                .map(|parsed| parsed.error.trim().to_string())
+                .filter(|reason| !reason.is_empty());
+            AppError::RuntimeRequestFailed(match reason {
+                Some(reason) => format!("Ollama answered with error {code}: {reason}"),
+                None => format!("{url}: status code {code}"),
+            })
+        }
         other => AppError::RuntimeRequestFailed(other.to_string()),
     }
 }
