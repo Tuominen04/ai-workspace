@@ -174,8 +174,14 @@ works under SELinux, and a workspace created only on **Initialize**.
 Linux packages (ADR-0017, `specs/010-linux-packages/`)
 
 A `.deb` for Ubuntu, Debian and Linux Mint, and an AppImage for other distributions, next to
-the Fedora `.rpm`. Tested on Ubuntu 24.04, Debian 13 and openSUSE Tumbleweed. Windows and macOS
-follow later, each with its own spec.
+the Fedora `.rpm`, each smoke-tested by the release workflow and covered by the signed build
+provenance. Tested on Ubuntu 24.04 (`.deb` and AppImage), Debian 13 (`.deb` with Ollama in
+Podman) and openSUSE Leap 16.1 (AppImage) (`docs/checklist/v1.1.0.md`). Windows and macOS follow
+later, each with its own spec.
+
+The test pass also brought: the chat shows Ollama's own reason when it fails (not only the
+status code), and the user guide says where Ollama's messages are and what to do when a model
+repeats its earlier answers.
 
 ---
 

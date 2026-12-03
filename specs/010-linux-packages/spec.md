@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Draft
+**Status**: Implemented (1.1.0)
 
 **Input**: The maintainer wants AI Workspace on more systems, starting with Linux beyond Fedora; Windows and macOS come later, each with its own spec. The PR should say which virtual machines the maintainer installs and what to test on each. Decisions are recorded in ADR-0017.
 
