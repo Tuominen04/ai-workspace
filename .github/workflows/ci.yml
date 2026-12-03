@@ -1,7 +1,8 @@
 name: CI
 
 # Format, lint and test on every pull request and every push to main, so a change that
-# breaks any of them is seen before it is merged. Read-only: this workflow writes nothing.
+# breaks any of them is seen before it is merged. A documentation-only pull request skips the
+# work (changes.yml). Read-only: this workflow writes nothing.
 
 on:
   pull_request:
@@ -19,8 +20,15 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Whether this is a documentation-only pull request (changes.yml). The jobs below skip
+  # themselves for one; their required checks then count as passed.
+  changes:
+    uses: ./.github/workflows/changes.yml
+
   # The core and the CLI. They need no WebKitGTK, so this job installs none.
   check:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,6 +52,8 @@ jobs:
 
   # The desktop app's Rust shell (ADR-0009).
   desktop-shell:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,6 +83,8 @@ jobs:
 
   # The desktop app's interface: lint, types, unit tests and a production build.
   desktop-interface:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -92,6 +104,8 @@ jobs:
 
   # The interface in a real Chromium with a stub engine; no shell, workspace or Ollama.
   desktop-e2e:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
