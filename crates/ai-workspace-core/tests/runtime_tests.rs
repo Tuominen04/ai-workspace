@@ -56,6 +56,46 @@ fn send_chat_message_maps_non_200_to_runtime_request_failed() {
     assert!(matches!(result, Err(AppError::RuntimeRequestFailed(_))));
 }
 
+// Ollama says why in the body of an error answer; the message keeps it (it said only
+// "status code 500" before, which hid a broken Ollama install on openSUSE).
+#[test]
+fn an_error_answer_keeps_ollamas_reason() {
+    let body = r#"{"error":"error starting llama-server: llama-server binary not found"}"#;
+    let response = format!(
+        "HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(),
+        body
+    );
+    let base_url = spawn_mock_server(response);
+    let messages = vec![ChatMessage::user("hello".to_string())];
+    let error = RuntimeManager::new()
+        .send_chat_message(&base_url, "qwen3:1.7b", &messages)
+        .expect_err("a 500 answer fails the request");
+
+    assert!(matches!(error, AppError::RuntimeRequestFailed(_)));
+    let text = error.to_string();
+    assert!(
+        text.contains("Ollama answered with error 500: error starting llama-server: llama-server binary not found"),
+        "{text}"
+    );
+}
+
+// Without a readable reason the message still names the status, as before.
+#[test]
+fn an_error_answer_without_a_reason_names_the_status() {
+    let response =
+        "HTTP/1.1 500 Internal Server Error\r\nContent-Type: text/plain\r\nContent-Length: 4\r\nConnection: close\r\n\r\noops"
+            .to_string();
+    let base_url = spawn_mock_server(response);
+    let messages = vec![ChatMessage::user("hello".to_string())];
+    let text = RuntimeManager::new()
+        .send_chat_message(&base_url, "qwen3:1.7b", &messages)
+        .expect_err("a 500 answer fails the request")
+        .to_string();
+
+    assert!(text.contains("status code 500"), "{text}");
+}
+
 #[test]
 fn send_chat_message_maps_malformed_body_to_runtime_request_failed() {
     let body = "not json";
