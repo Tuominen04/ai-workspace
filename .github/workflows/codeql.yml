@@ -1,7 +1,8 @@
 name: CodeQL
 
 # GitHub's code scanning for the Rust crates and the desktop interface's TypeScript. Results
-# appear under Security → Code scanning. Runs on pull requests, pushes to main and weekly.
+# appear under Security → Code scanning. Runs on pull requests, pushes to main and weekly; a
+# documentation-only pull request skips the analysis (changes.yml).
 
 on:
   pull_request:
@@ -14,9 +15,15 @@ permissions:
   contents: read
 
 jobs:
+  # Whether this is a documentation-only pull request (changes.yml). The jobs below skip
+  # themselves for one; their required checks then count as passed.
+  changes:
+    uses: ./.github/workflows/changes.yml
+
   analyze:
     # Code scanning results need a public repository (or a paid plan): skipped while private.
-    if: ${{ !github.event.repository.private }}
+    needs: changes
+    if: ${{ !cancelled() && !github.event.repository.private }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -25,15 +32,24 @@ jobs:
       fail-fast: false
       matrix:
         language: [rust, javascript-typescript]
+    # A documentation-only pull request skips the steps, not the job: a skipped matrix job
+    # would not report the required "analyze (rust)" and "analyze (javascript-typescript)".
     steps:
+      - name: Documentation only
+        if: needs.changes.outputs.code == 'false'
+        run: echo "Documentation-only pull request; nothing to analyze."
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.code != 'false'
 
       # No build: CodeQL reads the source of both languages directly.
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: needs.changes.outputs.code != 'false'
         with:
           languages: ${{ matrix.language }}
           build-mode: none
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        if: needs.changes.outputs.code != 'false'
         with:
           category: /language:${{ matrix.language }}
