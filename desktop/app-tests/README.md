@@ -1,0 +1,67 @@
+# Release tests
+
+The release checklist's mechanical steps, run against the **real app** through WebDriver
+(spec `specs/011-release-app-tests/`, ADR-0018). They run only on your own machines, by name:
+never in CI, and never with `npm test`, `npm run e2e` or `cargo test`.
+
+## Setup, once per machine
+
+1. Node 22 and the interface's packages: `npm ci` in `desktop/`.
+2. `tauri-driver`, which starts the app for WebDriver:
+
+   ```bash
+   cargo install tauri-driver --locked
+   ```
+
+3. WebKitGTK's WebDriver, `WebKitWebDriver`:
+   - Ubuntu, Debian: `sudo apt install webkit2gtk-driver`
+   - Fedora: usually part of `webkit2gtk4.1`; if `command -v WebKitWebDriver` finds nothing,
+     `dnf provides '*/WebKitWebDriver'` names the package.
+   - openSUSE: `zypper search --provides WebKitWebDriver` names the package.
+4. For `--hidden` only: Xvfb (`xvfb` on Ubuntu and Debian, `xorg-x11-server-Xvfb` on Fedora,
+   `xvfb-run` on openSUSE).
+
+## Running
+
+From `desktop/`:
+
+```bash
+npm run app-tests -- --model qwen3:1.7b
+```
+
+| Option | What it does |
+|---|---|
+| `--model <name>` | The Ollama model the chat checks use; without it they are skipped. |
+| `--app <path>` | Test this file instead of the installed `ai-workspace`: an AppImage or a build such as `../target/release/ai-workspace`. |
+| `--version <v>` | The version for the results folder, when it cannot be read from the package or the AppImage's name. |
+| `--podman` | Also run the Ollama-in-Podman checks (the image must already be pulled). |
+| `--hidden` | Run in a virtual display (Xvfb) instead of showing the window. |
+| `--port <n>` | tauri-driver's port, 4444 unless taken. |
+| `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words. |
+
+## Results
+
+Each run gets its own folder, kept after the run:
+
+```text
+~/ai-local/release/v<version>/run-<date>-<time>/
+  report.md        passed / failed / skipped per check, ready for docs/checklist/v<version>.md
+  workspace/       the test workspace (and workspace-2/ from the folder switch)
+  config/          the app's per-user settings for this run
+  data/            the Trash of the delete checks
+  <check>.png/.txt a screenshot and the window's text for each failed check
+```
+
+The app runs with `XDG_CONFIG_HOME` pointing into the run folder, so your real workspace and
+`~/.config/ai-workspace/` are never read or written; the delete checks also point
+`XDG_DATA_HOME` there, so deleted test projects go to the run's own Trash. Nothing is deleted
+and nothing is downloaded: a missing model or Ollama image skips the checks that need it.
+
+## Writing checks
+
+Each file in `checks/` exports a `group`: a name, whether it needs its own Trash
+(`ownTrash`), and its checks in order. A check is `{ name, run({ driver, run, options }) }`;
+it throws to fail and throws `Skip` (from `support.mjs`) when something it needs is missing.
+`webdriver.mjs` is a small WebDriver client over plain HTTP (no dependency): `click`,
+`type`, `waitFor` (CSS, or XPath when the selector starts with `/`), `waitForText` and
+`screenshot`. Don't name files `*.test.*` or `*.spec.*`.

@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
+    "app-tests": "node app-tests/run.mjs",
     "bindings": "cargo test -p ai-workspace-desktop",
     "tauri": "tauri"
   },

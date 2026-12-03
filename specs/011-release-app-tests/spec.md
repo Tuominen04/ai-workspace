@@ -96,5 +96,5 @@ The release tests run only when the maintainer asks for them by name.
 ## Assumptions
 
 - WebDriver for WebKitGTK is available on all four distributions (`webkit2gtk-driver` on Ubuntu and Debian; the Fedora and openSUSE package names are confirmed while building the setup); `tauri-driver` is installed with `cargo install tauri-driver --locked`.
-- The tests are written in JavaScript next to the existing browser checks (`desktop/e2e/`), with WebdriverIO, as a development dependency only: nothing is added to what the app ships.
+- The tests are written in JavaScript next to the existing browser checks (`desktop/e2e/`), with a small WebDriver client of their own (no new dependency): nothing is added to what the app ships.
 - The person running them has a desktop session, Node, and Ollama with a small model; Podman and its image only for `--podman`.
