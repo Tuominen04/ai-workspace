@@ -76,6 +76,8 @@ fn the_container_never_pulls_and_is_published_on_localhost_only() {
             "127.0.0.1:11434:11434",
             "--volume",
             "ai-workspace-ollama:/root/.ollama",
+            "--env",
+            "OLLAMA_NO_CLOUD=1",
             OLLAMA_IMAGE,
         ]
     );
@@ -147,4 +149,16 @@ fn a_written_default_configuration_reads_back_the_same() {
     assert_eq!(back.runtime, Runtime::Ollama);
     assert_eq!(back.podman, PodmanSettings::default());
     assert!(!text.contains("image ="), "an unset image is not written");
+}
+
+#[test]
+fn the_container_keeps_ollama_from_contacting_ollama_com_with_any_gpu_setting() {
+    for gpu in [Gpu::None, Gpu::Nvidia, Gpu::Amd] {
+        let args = podman_run_args(&PodmanSettings { image: None, gpu });
+        assert!(
+            args.windows(2)
+                .any(|pair| pair[0] == "--env" && pair[1] == "OLLAMA_NO_CLOUD=1"),
+            "{gpu:?}: {args:?}"
+        );
+    }
 }
