@@ -724,3 +724,29 @@ the loop without downloading models in CI.
 Status
 
 Accepted
+
+---
+
+## ADR-0019
+
+The Ollama the app starts stays offline. Found by the release tests' connection watch (spec 011).
+
+1. **The app starts Ollama with cloud features off.** Recent Ollama versions, as `ollama serve`
+   starts, fetch "model recommendations" and a list of cloud models from `ollama.com`, without
+   being asked. When the app starts Ollama itself (the installed `ollama serve`, or the
+   `ai-workspace-ollama` container, ADR-0016), it sets `OLLAMA_NO_CLOUD=1` in that process's
+   environment (`--env OLLAMA_NO_CLOUD=1` for the container). Ollama then skips both fetches and
+   its cloud models. Older Ollama versions ignore the variable.
+2. **An Ollama the person started is theirs.** Whatever already answers on `127.0.0.1:11434` is
+   used as it is (ADR-0016); the app does not change its settings. The user guide says how to set
+   the same variable for the `ollama` system service or a container started by hand.
+
+Reason
+
+The app promises to connect to nothing but Ollama on this computer, and to start no hidden
+service. An Ollama it starts that reaches the internet on its own breaks that promise in the
+app's name. Cloud models would also send a chat off the computer, which the app never offers.
+
+Status
+
+Accepted

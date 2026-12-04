@@ -390,7 +390,8 @@ A future runtime should be replaceable without changing Workspace Core.
 
 Ollama can be started two ways, chosen by `runtime` in `workspace.toml`: the installed
 `ollama serve`, or the Ollama image in a Podman container (ADR-0016). Either way the app
-talks to `127.0.0.1:11434` and uses whatever already answers there.
+talks to `127.0.0.1:11434` and uses whatever already answers there. An Ollama the app starts
+gets `OLLAMA_NO_CLOUD=1`, so it does not contact `ollama.com` on its own (ADR-0019).
 
 ---
 
