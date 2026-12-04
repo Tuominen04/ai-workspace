@@ -98,6 +98,29 @@ export class Driver {
     await this.call("POST", this.s(`/element/${id}/value`), { text });
   }
 
+  /** Runs `script` in the window (`arguments[0]`… are `args`) and returns its result. */
+  async execute(script, ...args) {
+    return this.call("POST", this.s("/execute/sync"), { script, args });
+  }
+
+  /**
+   * Chooses the option with `value` in the <select> matching the CSS selector: by clicking the
+   * option, as WebDriver specifies; if the driver does not select it that way, by setting it and
+   * sending the change event a person's choice sends.
+   */
+  async select(css, value) {
+    await this.click(`${css} option[value=${JSON.stringify(value)}]`).catch(() => {});
+    const chosen = await this.execute("return document.querySelector(arguments[0])?.value;", css);
+    if (chosen === value) return;
+    await this.execute(
+      `const select = document.querySelector(arguments[0]);
+       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, arguments[1]);
+       select.dispatchEvent(new Event("change", { bubbles: true }));`,
+      css,
+      value,
+    );
+  }
+
   /** The visible text of the whole window. */
   async pageText() {
     return this.call("POST", this.s("/execute/sync"), {
@@ -126,7 +149,8 @@ export class Driver {
     });
   }
 
-  /** Closes the window, as the window's close button does. */
+  /** Closes the window through WebDriver. Unlike the close button, this skips the app's close
+   * request, and WebKitWebDriver then kills the app; support.mjs's quitApp closes it normally. */
   async closeWindow() {
     await this.call("DELETE", this.s("/window"));
   }

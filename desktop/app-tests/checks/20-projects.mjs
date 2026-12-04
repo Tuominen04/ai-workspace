@@ -1,8 +1,8 @@
-// Section 4 of the release checklist: setting a project's model, clone, rename, archive,
-// restore and delete. In a workspace of its own, with the run's own Trash, so a deleted test
-// project never reaches the desktop's Trash.
+// Section 4 of the release checklist: setting a project's model, clone, rename (and a name
+// that is taken), archive, restore and delete, and a broken project.toml. In a workspace of
+// its own, with the run's own Trash, so a deleted test project never reaches the desktop's Trash.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { button, sleep, tab } from "../webdriver.mjs";
 
@@ -10,7 +10,7 @@ import { button, sleep, tab } from "../webdriver.mjs";
 async function until(test, message, timeout = 15_000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
-    if (test()) return;
+    if (await test()) return;
     await sleep(250);
   }
   throw new Error(message());
@@ -35,7 +35,7 @@ function folders(dir) {
 export const group = {
   name: "Projects",
   workspace: "projects-workspace",
-  ownTrash: true,
+  ownData: true,
   checks: [
     {
       name: "A new workspace with a project to work on",
@@ -101,6 +101,26 @@ export const group = {
       },
     },
     {
+      name: "Renaming a project to another's name is refused with Already exists, and the message can be dismissed",
+      async run({ driver, run }) {
+        const projects = join(run.dir, "projects-workspace", "Projects");
+        await driver.contextClick(projectItem("alpha"));
+        await driver.click(menuItem("Rename…"));
+        await driver.type('[aria-label="New name"]', "Beta");
+        await driver.click(button("Rename"));
+        await driver.waitFor("//*[@role='dialog']//*[@role='alert' and contains(normalize-space(), 'Already exists')]");
+        if (!existsSync(join(projects, "alpha", "project.toml")) || !existsSync(join(projects, "beta", "project.toml"))) {
+          throw new Error(`a refused rename changed the folders: the projects are ${folders(projects).join(", ")}`);
+        }
+        await driver.click("//*[@role='dialog']//button[@aria-label='Dismiss']");
+        await until(
+          async () => (await driver.findAll("//*[@role='dialog']//*[@role='alert']")).length === 0,
+          () => "the Already exists message stayed after Dismiss",
+        );
+        await driver.click("//*[@role='dialog']//button[normalize-space()='Cancel']");
+      },
+    },
+    {
       name: "Archive moves a project into Projects/Archive, and Restore brings it back",
       async run({ driver, run }) {
         const projects = join(run.dir, "projects-workspace", "Projects");
@@ -131,6 +151,34 @@ export const group = {
         await until(
           () => !existsSync(join(projects, "beta")) && folders(trash).some((name) => name.startsWith("beta")),
           () => `beta is not in ${trash} (it holds ${folders(trash).join(", ") || "nothing"})`,
+        );
+      },
+    },
+    {
+      // Last: the broken project blocks the validation gate for the rest of the workspace.
+      name: "Validation reports a broken project.toml, its Overview points to Validation, and Archive still works",
+      async run({ driver, run }) {
+        const projects = join(run.dir, "projects-workspace", "Projects");
+        await driver.click(button("+ New project"));
+        await driver.type('[aria-label="Project name"]', "Broken");
+        await driver.click(button("Create"));
+        const file = join(projects, "broken", "project.toml");
+        await until(() => existsSync(file), () => `${file} was not created`);
+        await driver.waitFor(projectItem("broken"));
+        appendFileSync(file, "\n[\n");
+        await driver.click("//nav//*[normalize-space()='Whole workspace']");
+        await driver.click(tab("Validation"));
+        await driver.click(button("Validate again"));
+        await driver.waitForText("PROJECT-METADATA-INVALID");
+        await driver.waitForText("project metadata could not be loaded");
+        await driver.click(projectItem("broken"));
+        await driver.click(tab("Overview"));
+        await driver.waitForText("Open the Validation tab to see what blocks it.");
+        await driver.contextClick(projectItem("broken"));
+        await driver.click(menuItem("Archive"));
+        await until(
+          () => existsSync(join(projects, "Archive", "broken")) && !existsSync(join(projects, "broken")),
+          () => "the broken project did not move into Projects/Archive",
         );
       },
     },

@@ -1,9 +1,7 @@
 // The checklist's "plain messages" steps: a project whose model Ollama does not have gets a
 // message naming the model and the command that downloads it, at the start of the session
 // and on sending. Needs Ollama running or installed (the app then starts it); nothing is pulled.
-//
-// A stopped Ollama mid-chat stays a manual check: it would mean stopping the person's own
-// Ollama service, which needs root.
+// Ollama stopping mid-chat is in 45-ollama-stopped.mjs.
 
 import { needOllama, setModel, workspaceWithProject } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
@@ -15,7 +13,7 @@ const MISSING = "release-tests-no-such-model";
 export const group = {
   name: "Error messages",
   workspace: "errors-workspace",
-  ownTrash: false,
+  ownData: false,
   checks: [
     {
       name: "A model Ollama does not have is named, with the command that downloads it",
