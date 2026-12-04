@@ -42,7 +42,21 @@ So before a run:
    `ollama pull qwen3:1.7b`. A model downloaded into one Ollama is not in the others: a
    "not found" answer (404) usually means the model is in the service's folder while the app
    started your own.
-3. For `--podman`: have the image pulled (`podman pull docker.io/ollama/ollama:latest`).
+3. For `--podman`: have the image pulled (`podman pull docker.io/ollama/ollama:latest`). For
+   the chat in the container, put the model in the container's volume once, with the Ollama
+   service stopped (port 11434 must be free):
+
+   ```bash
+   podman run -d --rm --name ai-workspace-ollama -p 127.0.0.1:11434:11434 -v ai-workspace-ollama:/root/.ollama docker.io/ollama/ollama:latest
+   ```
+
+   ```bash
+   podman exec ai-workspace-ollama ollama pull qwen3:1.7b
+   ```
+
+   ```bash
+   podman stop ai-workspace-ollama
+   ```
 
 The whole release run is then one command:
 
@@ -82,15 +96,23 @@ npm run app-tests -- --model qwen3:1.7b
 | Group | Checks | Needs |
 |---|---|---|
 | `10-workspace` | no workspace, Initialize, a new project, choosing another folder | nothing |
-| `20-projects` | model on Overview, clone, rename, archive and restore, delete to the run's Trash | nothing |
-| `30-chat` | a chat that answers from a project note, the secret block list, grant and revoke in the context list, the session note on ending | `--model`, and Ollama running or installed, with the model |
+| `15-workspace-folders` | a 1.0 workspace (a copy of the core's format-test fixture) opens and validates; with `AI_WORKSPACE_HOME` set, Configuration says the variable decides and **Switch now** uses the saved folder | nothing |
+| `20-projects` | model on Overview, clone, rename (and a taken name refused, the message dismissed), archive and restore, delete to the run's Trash, a broken `project.toml` in Validation with Overview refused and Archive still working | nothing |
+| `25-search-and-theme` | Search finds a word in Base and in a project's note, each only where it looks; Light and Dark apply, and the choice survives a restart (System clears it) | nothing |
+| `30-chat` | a chat that answers from a project note, a reply's list, table and link (shown as text), the chat kept while switching tabs, the secret block list, grant and revoke in the context list, the session note on ending | `--model`, and Ollama running or installed, with the model |
 | `40-errors` | a model Ollama does not have: named, with the command that downloads it, at the start and on sending | Ollama running or installed (any models) |
-| `45-ollama-stopped` | Ollama stopping during a chat: the next message says it stopped answering | `--stop-ollama`, `--model` |
-| `50-podman` | with `runtime = "podman"`, a session starts the `ai-workspace-ollama` container and ending it stops the container | `--podman`, Podman, the image pulled; `--stop-ollama`, or your Ollama already stopped |
+| `45-ollama-stopped` | Ollama stopping during a chat: the next message says it stopped answering; then, with Ollama stopped, the app starts its own, explains an empty model list, and stops it when it quits | `--stop-ollama` and `--model` for the first; Ollama installed and stopped for the second |
+| `50-podman` | with `runtime = "podman"`: a missing image named without pulling; a session starts the `ai-workspace-ollama` container, a chat answers in it, ending stops it and keeps its volume; a container you started is used and left running | `--podman`, Podman, the image pulled; `--stop-ollama`, or your Ollama already stopped; the model in the volume for the chat |
+
+After the groups, the report has one more line: the app's network connections. The runner
+watches them for the whole run (the app and everything it starts: Ollama, Podman), twice a
+second with `ss`, and fails the line for any connection outside this machine. A connection that
+opens and closes between two looks can be missed.
 
 Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the
-menu, how the window looks, your desktop's Trash view, a graphics card in Podman, and closing
-the window with an answered chat (the same note prompt is tested through **End session**).
+menu, how the window looks, your desktop's Trash view, a copy of your real workspace, a graphics
+card in Podman, and closing the window with its close button during an answered chat (the same
+note prompt is tested through **End session**).
 
 ## Results
 
@@ -100,27 +122,39 @@ Each run gets its own folder, kept after the run:
 ~/ai-local/release/v<version>/run-<date>-<time>/
   report.md        passed / failed / skipped per check, ready for docs/checklist/v<version>.md
   workspace/       the test workspace (and workspace-2/ from the folder switch)
+  older-workspace/ the copy of the 1.0 workspace (saved-workspace/ is the folder Switch now names)
   projects-workspace/  the project checks' workspace
+  screens-workspace/   the Search and theme checks' workspace
   chat-workspace/  the chat checks' workspace, with the saved session note
   granted-folder/  the folder the chat checks grant and revoke
   errors-workspace/, stopped-workspace/, podman-workspace/  the error, stopped-Ollama and Podman checks' workspaces
   config/          the app's per-user settings for this run
-  data/            the Trash of the delete checks
+  data/            the Trash of the delete checks, and the app's webview storage (the theme)
   <check>.png/.txt a screenshot and the window's text for each failed check
 ```
 
 The app runs with `XDG_CONFIG_HOME` pointing into the run folder, so your real workspace and
-`~/.config/ai-workspace/` are never read or written; the delete checks also point
-`XDG_DATA_HOME` there, so deleted test projects go to the run's own Trash. Nothing is deleted
-and nothing is downloaded: a missing model or Ollama image skips the checks that need it.
+`~/.config/ai-workspace/` are never read or written; the delete and theme checks also point
+`XDG_DATA_HOME` there, so deleted test projects go to the run's own Trash and the theme choice
+stays out of your own app's storage. Nothing is downloaded: a missing model or Ollama image
+skips the checks that need it. Nothing the run did not create is deleted; the one thing it
+removes is the `ai-workspace-ollama` container it starts itself for the "container you started"
+check (also when the run is interrupted).
+
+Each group ends by quitting the app the normal way (its own quit command, as the close button
+does), so the app stops what it started. Ending the WebDriver session alone would kill the app
+and could leave an Ollama it started running.
 
 ## Writing checks
 
 Each file in `checks/` exports a `group`, run in the order of the file names (`10-workspace`,
 `20-projects`, …): a name, optionally a workspace folder of its own (`workspace`, a folder in
-the run folder that the app is pointed at before it starts), whether it needs its own Trash
-(`ownTrash`), and its checks in order. A check is `{ name, run({ driver, run, options }) }`;
+the run folder that the app is pointed at before it starts), files to make before the app starts
+(`prepare({ run, options })`), extra environment variables for the app (`env({ run })`), whether
+it needs its own data folder for the Trash and webview storage (`ownData`), and its checks in
+order. A check is `{ name, run({ driver, run, options, app, ollama, onInterrupt, restart }) }`;
 it throws to fail and throws `Skip` (from `support.mjs`) when something it needs is missing.
+`restart()` quits the app and starts it again; `support.mjs`'s `quitApp` quits it the normal way.
 `webdriver.mjs` is a small WebDriver client over plain HTTP (no dependency): `click`,
-`contextClick`, `type`, `waitFor` (CSS, or XPath when the selector starts with `/`),
-`waitForText` and `screenshot`. Don't name files `*.test.*` or `*.spec.*`.
+`contextClick`, `type`, `select`, `execute`, `waitFor` (CSS, or XPath when the selector starts
+with `/`), `waitForText` and `screenshot`. Don't name files `*.test.*` or `*.spec.*`.

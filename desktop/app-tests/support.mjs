@@ -119,3 +119,19 @@ export async function ask(driver, text) {
   });
   return replies[replies.length - 1];
 }
+
+/**
+ * Closes the app as its close button does, so it quits the normal way (ending an open session
+ * and stopping what it started): through the app's own quit command, which closes the window.
+ * WebDriver's window close is no use here: WebKitWebDriver then kills the app, so its normal
+ * exit never runs. The WebDriver session ends with the app; start it again with
+ * `driver.quit()` and `driver.start(app)`.
+ */
+export async function quitApp(driver) {
+  await driver.execute("window.__TAURI_INTERNALS__.invoke('app_quit'); return true;").catch(() => {});
+  await until(
+    async () => !(await driver.execute("return true;").catch(() => false)),
+    () => "the app did not quit",
+    30_000,
+  );
+}
