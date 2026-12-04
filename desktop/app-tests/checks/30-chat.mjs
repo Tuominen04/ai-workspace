@@ -84,34 +84,38 @@ export const group = {
       name: "A reply's formatting renders (a list and a table), and a link is shown only as text",
       async run({ driver }) {
         if (!ready) throw new Skip("no chat session (see the check above)");
+        const lastReply = () =>
+          driver.execute(`
+            const replies = document.querySelectorAll(${JSON.stringify(REPLY)});
+            const last = replies[replies.length - 1];
+            return {
+              lists: last.querySelectorAll("ul, ol").length,
+              tables: last.querySelectorAll("table").length,
+              anchors: last.querySelectorAll("a").length,
+              links: [...last.querySelectorAll(".md-link")].map((e) => e.textContent),
+              html: last.innerHTML.slice(0, 2000),
+            };`);
+        const hint = "if the model left it out, a larger --model follows the request better";
+
         await ask(
           driver,
-          `Answer in Markdown only, with no other text: first a bulleted list of three fruits, then a table with the columns Fruit and Colour for those fruits, then this exact link: [release test](${LINK})`,
+          "Answer in Markdown only, with no other text: a bulleted list of three fruits, then a table with the columns Fruit and Colour for those fruits.",
         );
-        const reply = await driver.execute(`
-          const replies = document.querySelectorAll(${JSON.stringify(REPLY)});
-          const last = replies[replies.length - 1];
-          return {
-            lists: last.querySelectorAll("ul, ol").length,
-            tables: last.querySelectorAll("table").length,
-            anchors: last.querySelectorAll("a").length,
-            links: [...last.querySelectorAll(".md-link")].map((e) => e.textContent),
-            html: last.innerHTML.slice(0, 2000),
-          };`);
-        if (reply.anchors > 0) throw new Error(`the reply has ${reply.anchors} clickable link(s):\n${reply.html}`);
+        const formatted = await lastReply();
         const missing = [];
-        if (reply.lists === 0) missing.push("a list");
-        if (reply.tables === 0) missing.push("a table");
-        if (reply.links.length === 0) missing.push("the link (shown as text)");
-        if (missing.length > 0) {
-          throw new Error(
-            `the reply shows no ${missing.join(", ")}; if the model left it out, a larger --model follows the request better. The reply:\n${reply.html}`,
-          );
-        }
+        if (formatted.lists === 0) missing.push("no list");
+        if (formatted.tables === 0) missing.push("no table");
+        if (missing.length > 0) throw new Error(`the reply shows ${missing.join(" and ")} (${hint}). The reply:\n${formatted.html}`);
+
+        // The link on its own, so a small model is not asked for too much at once.
+        await ask(driver, `Reply with exactly this Markdown link and nothing else: [release test](${LINK})`);
+        const linked = await lastReply();
+        if (linked.anchors > 0) throw new Error(`the reply has ${linked.anchors} clickable link(s):\n${linked.html}`);
+        if (linked.links.length === 0) throw new Error(`the reply shows no link (${hint}). The reply:\n${linked.html}`);
         // A link is shown as its text and, in brackets, its address: compare the address exactly.
-        const addresses = reply.links.map((text) => text.trim().match(/\(([^()\s]+)\)$/)?.[1] ?? text.trim());
+        const addresses = linked.links.map((text) => text.trim().match(/\(([^()\s]+)\)$/)?.[1] ?? text.trim());
         if (!addresses.some((address) => address === LINK)) {
-          throw new Error(`the link's address is not shown with it: ${reply.links.join(" | ")}`);
+          throw new Error(`the link's address is not shown with it: ${linked.links.join(" | ")}`);
         }
       },
     },

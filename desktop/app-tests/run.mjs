@@ -370,6 +370,7 @@ function writeReport(all) {
   for (const result of all) {
     if (result.group !== current) {
       current = result.group;
+      if (lines[lines.length - 1] !== "") lines.push("");
       lines.push(`## ${current}`, "");
     }
     const mark = result.status === "passed" ? "x" : " ";

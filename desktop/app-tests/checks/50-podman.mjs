@@ -164,8 +164,10 @@ export const group = {
         if (!prepared) throw new Skip("Podman is not ready (see the check above)");
         if (containerRunning() || (await ollamaAnswers())) throw new Skip("something already answers on port 11434");
         if (succeeds("container", "exists", CONTAINER)) throw new Skip(`a stopped ${CONTAINER} container exists: remove it first`);
-        // As a person would start it; --rm removes it once this check stops it.
-        podman("run", "-d", "--rm", "--pull=never", "--name", CONTAINER, "-p", "127.0.0.1:11434:11434", "-v", `${VOLUME}:/root/.ollama`, IMAGE);
+        // As a person would start it, with Ollama's own calls to ollama.com off as the user
+        // guide says (ADR-0019); --rm removes it once this check stops it.
+        const volume = `${VOLUME}:/root/.ollama`;
+        podman("run", "-d", "--rm", "--pull=never", "--name", CONTAINER, "-p", "127.0.0.1:11434:11434", "-v", volume, "--env", "OLLAMA_NO_CLOUD=1", IMAGE);
         const stopOurs = () => {
           if (succeeds("container", "exists", CONTAINER)) podman("stop", "--time", "5", CONTAINER);
         };
