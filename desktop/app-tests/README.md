@@ -31,8 +31,11 @@ nothing does. So before a run:
    `ollama serve` in another terminal.
 2. Make sure that Ollama has the model: `ollama list`; if it is missing,
    `ollama pull qwen3:1.7b`. Models in Ollama's Podman container are separate and do not count.
-3. For `--podman` only: stop the installed Ollama first (`sudo systemctl stop ollama`), so the
-   app starts its container, and have the image pulled (`podman pull docker.io/ollama/ollama`).
+3. For `--podman`: the Podman group needs nothing else answering on port 11434, while the chat
+   and error groups need Ollama running. So run them separately: first without `--podman`, then
+   stop the installed Ollama (`sudo systemctl stop ollama`), have the image pulled
+   (`podman pull docker.io/ollama/ollama:latest`) and run `npm run app-tests -- --podman podman`.
+   Start Ollama again afterwards (`sudo systemctl start ollama`).
 
 ## Running
 
@@ -59,10 +62,13 @@ npm run app-tests -- --model qwen3:1.7b
 | `10-workspace` | no workspace, Initialize, a new project, choosing another folder | nothing |
 | `20-projects` | model on Overview, clone, rename, archive and restore, delete to the run's Trash | nothing |
 | `30-chat` | a chat that answers from a project note, the secret block list, grant and revoke in the context list, the session note on ending | `--model` and a running Ollama with it |
+| `40-errors` | a model Ollama does not have: named, with the command that downloads it, at the start and on sending | a running Ollama (any models) |
+| `50-podman` | with `runtime = "podman"`, a session starts the `ai-workspace-ollama` container and ending it stops the container | `--podman`, Podman, the image pulled, no other Ollama running |
 
 Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the
-menu, how the window looks, your desktop's Trash view, a graphics card in Podman, and closing
-the window with an answered chat (the same note prompt is tested through **End session**).
+menu, how the window looks, your desktop's Trash view, a graphics card in Podman, an Ollama
+stopped in the middle of a chat, and closing the window with an answered chat (the same note
+prompt is tested through **End session**).
 
 ## Results
 
@@ -75,6 +81,7 @@ Each run gets its own folder, kept after the run:
   projects-workspace/  the project checks' workspace
   chat-workspace/  the chat checks' workspace, with the saved session note
   granted-folder/  the folder the chat checks grant and revoke
+  errors-workspace/, podman-workspace/  the error and Podman checks' workspaces
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks
   <check>.png/.txt a screenshot and the window's text for each failed check
