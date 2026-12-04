@@ -10,6 +10,8 @@ import { Skip, ask, needModelIn, needOllama, until } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
 
 const CODEWORD = "PELICAN-7";
+// The address the formatting check asks the model to link to.
+const LINK = "https://example.com/release-test";
 // A finished reply, as support.mjs's ask() waits for it.
 const REPLY = ".line.ai:not(.streaming):not(.thinking)";
 const PROJECT = "chat-test";
@@ -84,7 +86,7 @@ export const group = {
         if (!ready) throw new Skip("no chat session (see the check above)");
         await ask(
           driver,
-          "Answer in Markdown only, with no other text: first a bulleted list of three fruits, then a table with the columns Fruit and Colour for those fruits, then this exact link: [release test](https://example.com/release-test)",
+          `Answer in Markdown only, with no other text: first a bulleted list of three fruits, then a table with the columns Fruit and Colour for those fruits, then this exact link: [release test](${LINK})`,
         );
         const reply = await driver.execute(`
           const replies = document.querySelectorAll(${JSON.stringify(REPLY)});
@@ -106,7 +108,9 @@ export const group = {
             `the reply shows no ${missing.join(", ")}; if the model left it out, a larger --model follows the request better. The reply:\n${reply.html}`,
           );
         }
-        if (!reply.links.some((text) => text.includes("https://example.com/release-test"))) {
+        // A link is shown as its text and, in brackets, its address: compare the address exactly.
+        const addresses = reply.links.map((text) => text.trim().match(/\(([^()\s]+)\)$/)?.[1] ?? text.trim());
+        if (!addresses.some((address) => address === LINK)) {
           throw new Error(`the link's address is not shown with it: ${reply.links.join(" | ")}`);
         }
       },
