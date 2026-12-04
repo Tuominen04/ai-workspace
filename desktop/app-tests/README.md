@@ -29,7 +29,7 @@ does, the app starts Ollama itself for the session (`ollama serve`, as you), as 
 anyone; they are skipped only when Ollama is not installed. Each Ollama keeps its own models:
 
 | Ollama | Models in |
-|---|---|
+| -- | -- |
 | The system service (`sudo systemctl start ollama`; Ollama's installer sets it up) | `/usr/share/ollama/.ollama/models` |
 | Started by the app, or `ollama serve` in a terminal (as you) | `~/.ollama/models` |
 | In Podman | the `ai-workspace-ollama` volume |
@@ -81,7 +81,7 @@ npm run app-tests -- --model qwen3:1.7b
 ```
 
 | Option | What it does |
-|---|---|
+| -- | -- |
 | `--model <name>` | The Ollama model the chat checks use; without it they are skipped. |
 | `--app <path>` | Test this file instead of the installed `ai-workspace`: an AppImage or a build such as `../target/release/ai-workspace`. |
 | `--version <v>` | The version for the results folder, when it cannot be read from the package or the AppImage's name. |
@@ -94,7 +94,7 @@ npm run app-tests -- --model qwen3:1.7b
 ## What the checks cover
 
 | Group | Checks | Needs |
-|---|---|---|
+| -- | -- | -- |
 | `10-workspace` | no workspace, Initialize, a new project, choosing another folder | nothing |
 | `15-workspace-folders` | a 1.0 workspace (a copy of the core's format-test fixture) opens and validates; with `AI_WORKSPACE_HOME` set, Configuration says the variable decides and **Switch now** uses the saved folder | nothing |
 | `20-projects` | model on Overview, clone, rename (and a taken name refused, the message dismissed), archive and restore, delete to the run's Trash, a broken `project.toml` in Validation with Overview refused and Archive still working | nothing |
