@@ -5,7 +5,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Skip, ask, needModel, ollamaAnswers, setModel, until, workspaceWithProject } from "../support.mjs";
+import { Skip, ask, needModelIn, ollamaAnswers, setModel, until, workspaceWithProject } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
 
 const PROJECT = "stopped-test";
@@ -19,13 +19,15 @@ export const group = {
       name: "When Ollama stops during a chat, the next message says it stopped answering",
       async run({ driver, run, options, ollama }) {
         if (!ollama.managed) throw new Skip(ollama.reason);
-        const model = await needModel(options);
+        if (!options.model) throw new Skip("no --model given");
+        const model = options.model;
         const project = await workspaceWithProject(driver, run, "stopped-workspace", PROJECT);
         writeFileSync(join(project, "Knowledge", "note.md"), "# Note\n\nA short note.\n");
         await setModel(driver, PROJECT, model);
         await driver.click(tab("Chat"));
         await driver.click(button(`Start session in ${PROJECT}`), { timeout: 60_000 });
         await driver.waitFor('[aria-label="Message"]', { timeout: 120_000 });
+        await needModelIn(options, true);
         await ask(driver, "Say hello in one word.");
         ollama.stop();
         await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after the service was stopped", 30_000);

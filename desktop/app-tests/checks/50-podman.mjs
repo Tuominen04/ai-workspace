@@ -53,6 +53,8 @@ export const group = {
           ollama.stop();
           await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after the service was stopped", 30_000);
         }
+        // An Ollama the app started for an earlier group stops with that app; give it a moment.
+        await until(async () => !(await ollamaAnswers()), () => "", 15_000).catch(() => {});
         if (await ollamaAnswers()) {
           throw new Skip(
             "another Ollama answers on port 11434: stop it first (`sudo systemctl stop ollama`), or run with --stop-ollama",

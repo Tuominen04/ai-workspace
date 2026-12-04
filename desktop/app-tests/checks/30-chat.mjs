@@ -5,7 +5,7 @@
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Skip, ask, needModel, until } from "../support.mjs";
+import { Skip, ask, needModelIn, needOllama, until } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
 
 const CODEWORD = "PELICAN-7";
@@ -25,7 +25,9 @@ export const group = {
     {
       name: "A chat session in a project with a note and the model set",
       async run({ driver, run, options }) {
-        const model = await needModel(options);
+        if (!options.model) throw new Skip("no --model given");
+        const model = options.model;
+        const wasRunning = await needOllama();
         const workspace = join(run.dir, "chat-workspace");
         await driver.click(button("Initialize the workspace"));
         await until(() => existsSync(join(workspace, "Config", "workspace.toml")), () => `${workspace} was not initialized`);
@@ -45,6 +47,7 @@ export const group = {
         await driver.click(tab("Chat"));
         await driver.click(button(`Start session in ${PROJECT}`), { timeout: 60_000 });
         await driver.waitFor('[aria-label="Message"]', { timeout: 120_000 });
+        await needModelIn(options, wasRunning);
         ready = true;
       },
     },

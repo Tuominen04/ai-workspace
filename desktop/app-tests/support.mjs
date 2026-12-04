@@ -2,6 +2,7 @@
 // the Ollama image), so the report says why instead of failing; and the steps several groups
 // start with.
 
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { button, sleep, tab } from "./webdriver.mjs";
@@ -57,19 +58,46 @@ export async function ollamaAnswers() {
   }
 }
 
-/** Skips unless Ollama answers and has `options.model`; returns the model's name. */
-export async function needModel(options) {
-  if (!options.model) throw new Skip("no --model given");
+/** Whether the `ollama` command is installed, so the app can start Ollama when none runs. */
+export function ollamaInstalled() {
+  try {
+    execFileSync("sh", ["-c", "command -v ollama"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Skips unless Ollama answers, or is installed so the app starts it for the session as it
+ * does for anyone (`ollama serve`, as you); returns whether one was already answering.
+ */
+export async function needOllama() {
+  if (await ollamaAnswers()) return true;
+  if (ollamaInstalled()) return false;
+  throw new Skip("Ollama is neither running on http://127.0.0.1:11434 nor installed");
+}
+
+/**
+ * Once a session has started (and so Ollama runs), skips unless that Ollama has
+ * `options.model`. `wasRunning` says whether it was already running or the app started it,
+ * which decides where its models are.
+ */
+export async function needModelIn(options, wasRunning) {
   let names;
   try {
     const response = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(3000) });
     names = (await response.json()).models.map((model) => model.name);
   } catch {
-    throw new Skip("Ollama is not answering on http://127.0.0.1:11434: start it (or install it) and run again");
+    throw new Skip("Ollama is not answering on http://127.0.0.1:11434 after the session started");
   }
   const wanted = options.model.includes(":") ? options.model : `${options.model}:latest`;
-  if (!names.includes(wanted)) throw new Skip(`Ollama does not have ${options.model}: \`ollama pull ${options.model}\``);
-  return options.model;
+  if (names.includes(wanted)) return;
+  throw new Skip(
+    wasRunning
+      ? `the Ollama that answers does not have ${options.model}: \`ollama pull ${options.model}\``
+      : `the Ollama the app started (your own, with models in ~/.ollama/models, not the service's) does not have ${options.model}: start the service (\`sudo systemctl start ollama\`), or run \`ollama serve\` and then \`ollama pull ${options.model}\` once`,
+  );
 }
 
 const REPLY = ".line.ai:not(.streaming):not(.thinking)";
