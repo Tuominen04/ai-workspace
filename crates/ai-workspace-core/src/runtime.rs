@@ -294,7 +294,7 @@ impl RuntimeManager {
             let _ = podman(&["rm", PODMAN_NAME]);
         }
 
-        let output = Command::new("podman")
+        let output = child_command("podman")
             .args(podman_run_args(settings))
             .stdin(Stdio::null())
             .output()?;
@@ -319,7 +319,7 @@ impl RuntimeManager {
             return Ok(status);
         }
 
-        match Command::new("ollama")
+        match child_command("ollama")
             .arg("serve")
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
@@ -517,6 +517,58 @@ fn runtime_error(error: ureq::Error) -> AppError {
     }
 }
 
+/// A command for a program the app starts (Ollama, Podman) that passes on only its standard
+/// input, output and error. Without this, the child also inherits any file the app's process
+/// holds open without close-on-exec: the desktop app's WebKitGTK keeps the graphics card's
+/// render device open, so rootless Podman's network helper `pasta` received it, and SELinux
+/// raised an alert for an access nothing needed.
+pub fn child_command(program: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut command = Command::new(program);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: the closure runs in the child, between fork and exec, and only makes system
+        // calls that are safe there (close_range, fcntl); it allocates nothing and takes no
+        // locks. It marks the inherited files close-on-exec rather than closing them, so the
+        // pipe std uses to report a failed exec keeps working.
+        unsafe {
+            command.pre_exec(|| {
+                mark_inherited_files_close_on_exec();
+                Ok(())
+            });
+        }
+    }
+    command
+}
+
+/// Marks every file descriptor above standard error close-on-exec.
+#[cfg(unix)]
+fn mark_inherited_files_close_on_exec() {
+    // One call on Linux 5.11 and later: close_range(3, max, CLOSE_RANGE_CLOEXEC).
+    #[cfg(target_os = "linux")]
+    {
+        const CLOSE_RANGE_CLOEXEC: libc::c_uint = 1 << 2;
+        // SAFETY: a plain system call with no pointers.
+        let marked =
+            unsafe { libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, CLOSE_RANGE_CLOEXEC) }
+                == 0;
+        if marked {
+            return;
+        }
+    }
+    // Older kernels: one descriptor at a time, up to a limit far above what the app opens.
+    for fd in 3..4096 {
+        // SAFETY: fcntl on a descriptor number; one that is not open just returns an error.
+        unsafe {
+            let flags = libc::fcntl(fd, libc::F_GETFD);
+            if flags >= 0 && flags & libc::FD_CLOEXEC == 0 {
+                libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC);
+            }
+        }
+    }
+}
+
 /// The command that downloads `model` into the Ollama the app started in Podman.
 pub fn podman_model_pull_command(model: &str) -> String {
     format!("podman exec {PODMAN_NAME} ollama pull {model}")
@@ -524,7 +576,7 @@ pub fn podman_model_pull_command(model: &str) -> String {
 
 /// Runs a `podman` subcommand quietly and says whether it succeeded.
 fn podman(args: &[&str]) -> std::io::Result<bool> {
-    Command::new("podman")
+    child_command("podman")
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -534,7 +586,7 @@ fn podman(args: &[&str]) -> std::io::Result<bool> {
 }
 
 fn container_running() -> std::io::Result<bool> {
-    let output = Command::new("podman")
+    let output = child_command("podman")
         .args(["inspect", "--format", "{{.State.Running}}", PODMAN_NAME])
         .stdin(Stdio::null())
         .output()?;
