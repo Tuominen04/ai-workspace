@@ -47,7 +47,7 @@ So before a run:
    service stopped (port 11434 must be free):
 
    ```bash
-   podman run -d --rm --name ai-workspace-ollama -p 127.0.0.1:11434:11434 -v ai-workspace-ollama:/root/.ollama docker.io/ollama/ollama:latest
+   podman run -d --rm --name ai-workspace-ollama -p 127.0.0.1:11434:11434 -v ai-workspace-ollama:/root/.ollama --env OLLAMA_NO_CLOUD=1 docker.io/ollama/ollama:latest
    ```
 
    ```bash
@@ -108,7 +108,8 @@ After the groups, the report has one more line: the app's network connections. T
 watches them for the whole run, twice a second with `ss`: the app and everything it starts
 (Ollama, Podman), and the inside of the `ai-workspace-ollama` container, which Podman runs in a
 network of its own (entered with `nsenter`, through `podman unshare` when not root). It fails
-the line for any connection outside this machine, naming the program, the address and the check
+the line for any connection outside this machine (other than loopback and the machine's own
+addresses, which Podman's network gives the container too), naming the program, the address and the check
 that was running. A connection that opens and closes between two looks can be missed.
 
 Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the

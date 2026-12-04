@@ -8,6 +8,7 @@
 
 import { execFile, execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { networkInterfaces } from "node:os";
 
 const EVERY_MS = 500;
 const CONTAINER = "ai-workspace-ollama";
@@ -136,15 +137,29 @@ function processesUnder(pid) {
   return found;
 }
 
-/** Whether an `ss` address (`127.0.0.1:11434`, `[::1]:80`, `*:*`) is on this machine. */
-export function onThisMachine(address) {
-  const host = address.replace(/:[^:\]]*$/, "").replace(/^\[|\]$/g, "").replace(/%.*$/, "");
+/**
+ * Whether an `ss` address (`127.0.0.1:11434`, `[::1]:80`, `*:*`) is on this machine: a loopback
+ * address, or one of this machine's own addresses (`own`). Rootless Podman's network (pasta)
+ * gives the container the machine's own address, so the app's requests to the container's
+ * Ollama can show up there with that address.
+ */
+export function onThisMachine(address, own = ownAddresses()) {
+  const host = address.replace(/:[^:\]]*$/, "").replace(/^\[|\]$/g, "").replace(/%.*$/, "").replace(/^::ffff:/, "");
   return (
     host === "*" ||
     host === "0.0.0.0" ||
     host === "::" ||
     host === "::1" ||
     host.startsWith("127.") ||
-    host.startsWith("::ffff:127.")
+    own.has(host)
   );
+}
+
+/** This machine's own addresses, from its network interfaces. */
+function ownAddresses() {
+  const found = new Set();
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) found.add(entry.address.replace(/%.*$/, ""));
+  }
+  return found;
 }
