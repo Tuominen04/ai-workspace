@@ -706,9 +706,13 @@ Release app tests (spec `specs/011-release-app-tests/`). Decided with the mainta
    report. The tests never read or write the real workspace or settings, delete nothing, and
    download nothing.
 4. **Real Ollama and Podman**, as on the machines people use; a missing model or image skips the
-   checks that need it.
+   checks that need it. Only when asked with `--stop-ollama` may a run stop the `ollama` system
+   service (with `sudo`, whose password goes straight to sudo and is never seen by the tests) for
+   the checks that need Ollama stopped, and it always starts it again, also after a failure or
+   Ctrl+C. This lets one command cover Ollama stopping mid-chat and the Podman runtime.
 5. **The checklist keeps a short manual part** for what a test cannot judge: the menu entry, how
-   the window looks, the desktop's Trash view, a graphics card.
+   the window looks, the desktop's Trash view, a graphics card, and closing the window with an
+   answered chat (WebDriver's window close bypasses the app's close request).
 
 Reason
 

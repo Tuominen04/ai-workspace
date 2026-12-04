@@ -24,15 +24,39 @@ never in CI, and never with `npm test`, `npm run e2e` or `cargo test`.
 
 ## Before a run
 
-The chat checks talk to whatever Ollama answers on `127.0.0.1:11434`, and are skipped when
-nothing does. So before a run:
+The chat and error checks use whatever Ollama answers on `127.0.0.1:11434`. When nothing
+does, the app starts Ollama itself for the session (`ollama serve`, as you), as it does for
+anyone; they are skipped only when Ollama is not installed. Each Ollama keeps its own models:
 
-1. Start Ollama: `sudo systemctl start ollama` (Ollama's installer sets up this service), or
-   `ollama serve` in another terminal.
-2. Make sure that Ollama has the model: `ollama list`; if it is missing,
-   `ollama pull qwen3:1.7b`. Models in Ollama's Podman container are separate and do not count.
-3. For `--podman` only: stop the installed Ollama first (`sudo systemctl stop ollama`), so the
-   app starts its container, and have the image pulled (`podman pull docker.io/ollama/ollama`).
+| Ollama | Models in |
+|---|---|
+| The system service (`sudo systemctl start ollama`; Ollama's installer sets it up) | `/usr/share/ollama/.ollama/models` |
+| Started by the app, or `ollama serve` in a terminal (as you) | `~/.ollama/models` |
+| In Podman | the `ai-workspace-ollama` volume |
+
+So before a run:
+
+1. Leave the service running (recommended), or have nothing running and let the app start
+   Ollama.
+2. Make sure that Ollama has the model: `ollama list` while it runs; if the model is missing,
+   `ollama pull qwen3:1.7b`. A model downloaded into one Ollama is not in the others: a
+   "not found" answer (404) usually means the model is in the service's folder while the app
+   started your own.
+3. For `--podman`: have the image pulled (`podman pull docker.io/ollama/ollama:latest`).
+
+The whole release run is then one command:
+
+```bash
+npm run app-tests -- --model qwen3:1.7b --podman --stop-ollama
+```
+
+With `--stop-ollama`, the runner stops the `ollama` system service once, after the checks that
+need it running, for the checks that need it stopped (Ollama stopping mid-chat, and the Podman
+group), and starts it again at the end, also after a failure or Ctrl+C. It uses
+`sudo systemctl stop ollama` and `sudo systemctl start ollama`, so sudo may ask for your password
+in the terminal, once or twice. The password goes straight to sudo: the tests never see, store
+or log it. Without `--stop-ollama` the tests never touch your Ollama; the stopped-Ollama checks
+are then skipped, or, for the Podman group, run only if you stopped Ollama yourself.
 
 ## Running
 
@@ -48,6 +72,7 @@ npm run app-tests -- --model qwen3:1.7b
 | `--app <path>` | Test this file instead of the installed `ai-workspace`: an AppImage or a build such as `../target/release/ai-workspace`. |
 | `--version <v>` | The version for the results folder, when it cannot be read from the package or the AppImage's name. |
 | `--podman` | Also run the Ollama-in-Podman checks (the image must already be pulled). |
+| `--stop-ollama` | Let the checks that need Ollama stopped stop the `ollama` system service with sudo; it is always started again (see "Before a run"). |
 | `--hidden` | Run in a virtual display (Xvfb) instead of showing the window. |
 | `--port <n>` | tauri-driver's port, 4444 unless taken. |
 | `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words. |
@@ -58,7 +83,10 @@ npm run app-tests -- --model qwen3:1.7b
 |---|---|---|
 | `10-workspace` | no workspace, Initialize, a new project, choosing another folder | nothing |
 | `20-projects` | model on Overview, clone, rename, archive and restore, delete to the run's Trash | nothing |
-| `30-chat` | a chat that answers from a project note, the secret block list, grant and revoke in the context list, the session note on ending | `--model` and a running Ollama with it |
+| `30-chat` | a chat that answers from a project note, the secret block list, grant and revoke in the context list, the session note on ending | `--model`, and Ollama running or installed, with the model |
+| `40-errors` | a model Ollama does not have: named, with the command that downloads it, at the start and on sending | Ollama running or installed (any models) |
+| `45-ollama-stopped` | Ollama stopping during a chat: the next message says it stopped answering | `--stop-ollama`, `--model` |
+| `50-podman` | with `runtime = "podman"`, a session starts the `ai-workspace-ollama` container and ending it stops the container | `--podman`, Podman, the image pulled; `--stop-ollama`, or your Ollama already stopped |
 
 Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the
 menu, how the window looks, your desktop's Trash view, a graphics card in Podman, and closing
@@ -75,6 +103,7 @@ Each run gets its own folder, kept after the run:
   projects-workspace/  the project checks' workspace
   chat-workspace/  the chat checks' workspace, with the saved session note
   granted-folder/  the folder the chat checks grant and revoke
+  errors-workspace/, stopped-workspace/, podman-workspace/  the error, stopped-Ollama and Podman checks' workspaces
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks
   <check>.png/.txt a screenshot and the window's text for each failed check
