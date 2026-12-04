@@ -212,8 +212,22 @@ pub fn podman_run_args(settings: &PodmanSettings) -> Vec<String> {
             "/dev/dri".into(),
         ]),
     }
+    // Ollama's own calls to ollama.com (model recommendations, cloud models) stay off (ADR-0019).
+    args.extend(["--env".into(), format!("{NO_CLOUD_VAR}=1")]);
     args.push(settings.image().to_string());
     args
+}
+
+/// The environment variable that keeps Ollama from contacting ollama.com on its own; set to `1`
+/// for every Ollama the app starts (ADR-0019).
+pub const NO_CLOUD_VAR: &str = "OLLAMA_NO_CLOUD";
+
+/// `ollama serve` as the app starts it: with cloud features off (ADR-0019), and handing on
+/// nothing but the standard streams (`child_command`).
+pub fn ollama_serve_command() -> Command {
+    let mut command = child_command("ollama");
+    command.arg("serve").env(NO_CLOUD_VAR, "1");
+    command
 }
 
 /// The command a person runs once to download the image (the app never does).
@@ -319,8 +333,7 @@ impl RuntimeManager {
             return Ok(status);
         }
 
-        match child_command("ollama")
-            .arg("serve")
+        match ollama_serve_command()
             .stdin(Stdio::null())
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
