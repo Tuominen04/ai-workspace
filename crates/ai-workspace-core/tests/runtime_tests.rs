@@ -413,3 +413,20 @@ fn programs_the_app_starts_inherit_only_the_standard_streams() {
             .is_err()
     );
 }
+
+#[test]
+fn the_ollama_the_app_starts_has_cloud_features_off() {
+    use ai_workspace_core::runtime::{NO_CLOUD_VAR, ollama_serve_command};
+    use std::ffi::OsStr;
+
+    let command = ollama_serve_command();
+    assert_eq!(command.get_program(), "ollama");
+    assert_eq!(command.get_args().collect::<Vec<_>>(), ["serve"]);
+    assert_eq!(NO_CLOUD_VAR, "OLLAMA_NO_CLOUD");
+    assert!(
+        command
+            .get_envs()
+            .any(|(name, value)| name == NO_CLOUD_VAR && value == Some(OsStr::new("1"))),
+        "OLLAMA_NO_CLOUD=1 is not set for ollama serve"
+    );
+}

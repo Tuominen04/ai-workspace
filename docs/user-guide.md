@@ -334,3 +334,17 @@ telemetry, needs no account, and changes files only when you ask: creating, savi
 granting, archiving, cloning, renaming or deleting. Removing the app (`sudo dnf remove
 ai-workspace`, `sudo apt remove ai-workspace`, or deleting the AppImage) leaves your workspace
 untouched.
+
+**Ollama itself.** Recent Ollama versions contact `ollama.com` on their own when they start,
+for model recommendations and a list of cloud models. When the app starts Ollama (`ollama
+serve`, or the `ai-workspace-ollama` container), it turns this off with `OLLAMA_NO_CLOUD=1`.
+An Ollama you started yourself, such as the `ollama` system service, is used as it is. To turn
+it off there too, run `sudo systemctl edit ollama`, add these lines, and restart the service
+(`sudo systemctl restart ollama`):
+
+```ini
+[Service]
+Environment="OLLAMA_NO_CLOUD=1"
+```
+
+For a container you start yourself, add `--env OLLAMA_NO_CLOUD=1` to `podman run`.
