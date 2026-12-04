@@ -19,5 +19,8 @@ ureq = { version = "2", default-features = false }
 # Deleting a project moves it to the desktop Trash (ADR-0015). Default features only: the
 # freedesktop implementation (libc, scopeguard, urlencoding); no `portal`, so no D-Bus.
 trash = "5.4"
+# Programs the app starts get only their standard streams (runtime::child_command); already in
+# the lock file through `trash`.
+libc = "0.2"
 assert_cmd = "2"
 predicates = "3"

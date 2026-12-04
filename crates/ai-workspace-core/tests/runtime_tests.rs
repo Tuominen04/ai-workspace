@@ -369,3 +369,47 @@ fn an_ollama_that_was_stopped_is_said_plainly() {
         other => panic!("expected RuntimeNotAnswering, got {other:?}"),
     }
 }
+
+// A program the app starts (Ollama, Podman) must not inherit files the app holds open: the
+// desktop app's WebKitGTK keeps the graphics card's render device open without close-on-exec,
+// and on Fedora SELinux raised an alert when rootless Podman's `pasta` received it.
+#[cfg(target_os = "linux")]
+#[test]
+fn programs_the_app_starts_inherit_only_the_standard_streams() {
+    use ai_workspace_core::runtime::child_command;
+    use std::os::fd::AsRawFd;
+    use std::process::Command;
+
+    let file = std::fs::File::open(env!("CARGO_MANIFEST_PATH")).expect("open a file");
+    let fd = file.as_raw_fd();
+    // As a library does that opens a file without close-on-exec.
+    // SAFETY: fcntl on a descriptor this test owns.
+    assert_eq!(unsafe { libc::fcntl(fd, libc::F_SETFD, 0) }, 0);
+    let probe = format!("test -e /proc/self/fd/{fd} && echo inherited || echo not-inherited");
+
+    let plain = Command::new("sh")
+        .args(["-c", &probe])
+        .output()
+        .expect("run sh");
+    assert_eq!(
+        String::from_utf8_lossy(&plain.stdout).trim(),
+        "inherited",
+        "the test's file should leak to a plain Command"
+    );
+
+    let started = child_command("sh")
+        .args(["-c", &probe])
+        .output()
+        .expect("run sh");
+    assert_eq!(
+        String::from_utf8_lossy(&started.stdout).trim(),
+        "not-inherited"
+    );
+
+    // A program that does not exist still fails to start, as before (std's exec-error pipe works).
+    assert!(
+        child_command("ai-workspace-no-such-program")
+            .output()
+            .is_err()
+    );
+}
