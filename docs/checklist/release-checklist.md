@@ -21,7 +21,7 @@ Write down:
 - [ ] Install it, from the repository root:
 
   ```bash
-  sudo dnf reinstall ./target/release/bundle/rpm/*.rpm
+  sudo dnf reinstall ./target/release/bundle/rpm/*.rpm -y
   ```
 
   Use `reinstall` while the candidate has the same version as the installed release (the version is only bumped in the release pull request, after this checklist): `dnf install` skips a package of a version that is already installed and leaves the old build in place. Use `sudo dnf install` instead if AI Workspace is not installed at all.
@@ -43,7 +43,7 @@ The window opens and the checks run (sudo asks for your password when the stoppe
 
 What the release tests cannot judge or reach.
 
-**The app on the desktop**
+### The app on the desktop
 
 - [ ] **AI Workspace** is in the applications menu and opens from it; `ai-workspace` in a terminal opens it too.
 - [ ] In a chat, formatting (a list or a table) renders, and a link in a reply is shown as text.
@@ -53,14 +53,14 @@ What the release tests cannot judge or reach.
 - [ ] Close the window during an answered chat: it asks about a session note.
 - [ ] **Delete…** a project: it is in the Files app's Trash and can be restored from there.
 
-**Ollama**
+### Ollama
 
 - [ ] With the service stopped, **Start session** starts the app's own Ollama ("Started Ollama for this session"); **Overview** → **Change** lists no models, and the **?** at the end of its hint explains why. Closing the app leaves no `ollama serve` running (`pgrep -a ollama`). Start the service again.
 - [ ] Ollama in Podman (`runtime = "ollama"` changed to `"podman"` in `Config/workspace.toml`): without the image (`podman rmi docker.io/ollama/ollama:latest`), **Start session** says it is not downloaded and pulls nothing. Pull it again, and the model into the container (`podman exec ai-workspace-ollama ollama pull <model>`): a chat works, and after **End session** `podman volume ls` still lists `ai-workspace-ollama`.
 - [ ] A container you started yourself on `127.0.0.1:11434` is used and left running.
 - [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
 
-**Workspace**
+### Workspace
 
 - [ ] **Rename…** a project to the name of another: refused with "Already exists", and the message can be dismissed.
 - [ ] **Validation** reports a broken `project.toml` (a stray `[`); that project's Overview is refused with a pointer to Validation, and **Archive** still works on it.
