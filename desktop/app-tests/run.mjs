@@ -74,6 +74,7 @@ for (const group of groups) {
   try {
     await driver.start(app);
     for (const check of group.checks) {
+      network.during(`${group.name}: ${check.name}`);
       const result = await runCheck(check, {
         driver,
         run,
@@ -307,8 +308,24 @@ function checkTools() {
 }
 
 async function startTauriDriver(env) {
+  // tauri-driver hands the app to WebKitWebDriver on the next port. One left over from an
+  // earlier run (cut short, or started by hand) would answer instead and start the app with
+  // that run's settings.
+  const nativePort = options.port + 1;
+  for (const port of [options.port, nativePort]) {
+    const taken = await fetch(`http://127.0.0.1:${port}/status`, { signal: AbortSignal.timeout(1000) }).then(
+      () => true,
+      () => false,
+    );
+    if (taken) {
+      console.error(
+        `Something already answers on port ${port}, probably tauri-driver or WebKitWebDriver from an earlier run: stop it (\`pkill -f WebKitWebDriver; pkill -f tauri-driver\`), or use --port.`,
+      );
+      process.exit(2);
+    }
+  }
   const command = options.hidden ? ["xvfb-run", "-a", "tauri-driver"] : ["tauri-driver"];
-  const child = spawn(command[0], [...command.slice(1), "--port", String(options.port)], {
+  const child = spawn(command[0], [...command.slice(1), "--port", String(options.port), "--native-port", String(nativePort)], {
     env,
     stdio: "ignore",
     detached: true,

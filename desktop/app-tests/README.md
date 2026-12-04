@@ -88,7 +88,7 @@ npm run app-tests -- --model qwen3:1.7b
 | `--podman` | Also run the Ollama-in-Podman checks (the image must already be pulled). |
 | `--stop-ollama` | Let the checks that need Ollama stopped stop the `ollama` system service with sudo; it is always started again (see "Before a run"). |
 | `--hidden` | Run in a virtual display (Xvfb) instead of showing the window. |
-| `--port <n>` | tauri-driver's port, 4444 unless taken. |
+| `--port <n>` | tauri-driver's port, 4444 unless taken; WebKitWebDriver gets the next one. |
 | `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words. |
 
 ## What the checks cover
@@ -105,9 +105,11 @@ npm run app-tests -- --model qwen3:1.7b
 | `50-podman` | with `runtime = "podman"`: a missing image named without pulling; a session starts the `ai-workspace-ollama` container, a chat answers in it, ending stops it and keeps its volume; a container you started is used and left running | `--podman`, Podman, the image pulled; `--stop-ollama`, or your Ollama already stopped; the model in the volume for the chat |
 
 After the groups, the report has one more line: the app's network connections. The runner
-watches them for the whole run (the app and everything it starts: Ollama, Podman), twice a
-second with `ss`, and fails the line for any connection outside this machine. A connection that
-opens and closes between two looks can be missed.
+watches them for the whole run, twice a second with `ss`: the app and everything it starts
+(Ollama, Podman), and the inside of the `ai-workspace-ollama` container, which Podman runs in a
+network of its own (entered with `nsenter`, through `podman unshare` when not root). It fails
+the line for any connection outside this machine, naming the program, the address and the check
+that was running. A connection that opens and closes between two looks can be missed.
 
 Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the
 menu, how the window looks, your desktop's Trash view, a copy of your real workspace, a graphics
