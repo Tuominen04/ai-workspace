@@ -56,8 +56,10 @@ GitHub's copy.
 
 0. Run the [release checklist](checklist/release-checklist.md) against the commit to be tagged,
    with real Ollama on the current Fedora, and its short Linux section on the test machines
-   (Ubuntu 24.04 and Debian 13 with the `.deb`, openSUSE with the AppImage; spec 010).
-   For 1.0 and later this is required (ADR-0016):
+   (Ubuntu 24.04 and Debian 13 with the `.deb`, openSUSE with the AppImage; spec 010). Most of
+   it is the release tests, one command per machine (`npm run app-tests -- --model <model>
+   --podman --stop-ollama` in `desktop/`, spec 011, `desktop/app-tests/README.md`), whose reports
+   are attached; the rest is a short manual part. For 1.0 and later this is required (ADR-0016):
    the filled-in copy is kept as `docs/checklist/v<version>.md` and linked from the version
    bump pull request, and no issue labelled `bug` may be open.
 1. Set the new `version` under `[workspace.package]` in the root `Cargo.toml`,
