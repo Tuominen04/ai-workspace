@@ -1,7 +1,7 @@
 // Section 3 of the release checklist, with --podman only: with `runtime = "podman"`, a chat
 // session starts Ollama as the ai-workspace-ollama container and ending the session stops it.
 // Needs Podman, the Ollama image already pulled, and nothing else answering on port 11434
-// (stop the installed Ollama first). No model is needed; nothing is pulled. Runs with the
+// (stop the installed Ollama first, or run with --stop-ollama). No model is needed; nothing is pulled. Runs with the
 // real XDG_DATA_HOME, where Podman keeps its images, and deletes nothing.
 
 import { execFileSync } from "node:child_process";
@@ -35,7 +35,7 @@ export const group = {
   checks: [
     {
       name: "Starting a session starts the ai-workspace-ollama container",
-      async run({ driver, run, options }) {
+      async run({ driver, run, options, ollama, onInterrupt }) {
         if (!options.podman) throw new Skip("run with --podman to include these");
         try {
           podman("--version");
@@ -47,8 +47,16 @@ export const group = {
         } catch {
           throw new Skip(`the Ollama image is not pulled: \`podman pull ${IMAGE}\``);
         }
+        // With --stop-ollama the runner stops the Ollama service here (and starts it again at
+        // the end); otherwise it must already be stopped.
+        if (ollama.managed) {
+          ollama.stop();
+          await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after the service was stopped", 30_000);
+        }
         if (await ollamaAnswers()) {
-          throw new Skip("another Ollama answers on port 11434: stop it first (`sudo systemctl stop ollama`)");
+          throw new Skip(
+            "another Ollama answers on port 11434: stop it first (`sudo systemctl stop ollama`), or run with --stop-ollama",
+          );
         }
         if (containerRunning()) throw new Skip(`a ${CONTAINER} container is already running: stop it first`);
 
@@ -64,6 +72,10 @@ export const group = {
         await driver.click(button("Refresh"));
         await driver.click(projectItem(PROJECT));
         await driver.click(tab("Chat"));
+        // If the run is cut short, the app cannot stop its container; the runner does.
+        onInterrupt(() => {
+          if (containerRunning()) podman("stop", "--time", "5", CONTAINER);
+        });
         await driver.click(button(`Start session in ${PROJECT}`));
         await driver.waitForText(`Started Ollama in the ${CONTAINER} container`, { timeout: 180_000 });
         await until(() => containerRunning(), () => `podman ps does not list ${CONTAINER}`);

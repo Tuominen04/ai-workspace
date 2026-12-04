@@ -7,7 +7,8 @@
 //   npm run app-tests -- workspace                     only the groups whose files match
 //
 // Options: --model <name>, --app <path>, --version <v>, --podman, --hidden (in Xvfb),
-// --port <n> (tauri-driver's port, 4444). Each run writes to
+// --port <n> (tauri-driver's port, 4444), --stop-ollama (let the checks that need Ollama
+// stopped stop the `ollama` system service with sudo; it is always started again). Each run writes to
 // ~/ai-local/release/v<version>/run-<date>-<time>/ and never touches the real workspace,
 // settings or Trash; nothing is deleted and nothing is downloaded. See README.md.
 
@@ -28,6 +29,10 @@ if (process.env.CI) {
 
 const options = parse(process.argv.slice(2));
 checkTools();
+// Undo steps for a run cut short (Ctrl+C): a check registers one when it starts something the
+// app would normally stop, such as the Podman container. Run before Ollama is started again.
+const onInterrupt = [];
+const ollama = ollamaService(options.stopOllama);
 const app = findApp(options.app);
 const version = options.version ?? findVersion(app, options.app !== undefined);
 const run = makeRunFolder(version);
@@ -55,11 +60,21 @@ for (const group of groups) {
   const env = { ...process.env, XDG_CONFIG_HOME: run.config };
   if (group.ownTrash) env.XDG_DATA_HOME = run.data;
   const driverProcess = await startTauriDriver(env);
+  // Cut short, the app and tauri-driver are stopped too, before anything else is undone.
+  const stopDriver = () => stop(driverProcess);
+  onInterrupt.unshift(stopDriver);
   const driver = new Driver(`http://127.0.0.1:${options.port}`);
   try {
     await driver.start(app);
     for (const check of group.checks) {
-      const result = await runCheck(check, { driver, run, options, app });
+      const result = await runCheck(check, {
+        driver,
+        run,
+        options,
+        app,
+        ollama,
+        onInterrupt: (undo) => onInterrupt.push(undo),
+      });
       results.push({ group: group.name, ...result });
     }
   } catch (error) {
@@ -68,10 +83,12 @@ for (const group of groups) {
   } finally {
     await driver.quit();
     stop(driverProcess);
+    onInterrupt.splice(onInterrupt.indexOf(stopDriver), 1);
     await sleep(500);
   }
 }
 
+ollama.restore();
 writeReport(results);
 process.exit(results.some((result) => result.status === "failed") ? 1 : 0);
 
@@ -124,6 +141,7 @@ function parse(args) {
     else if (arg === "--port") parsed.port = Number(value());
     else if (arg === "--podman") parsed.podman = true;
     else if (arg === "--hidden") parsed.hidden = true;
+    else if (arg === "--stop-ollama") parsed.stopOllama = true;
     else if (arg.startsWith("--")) usage(`unknown option ${arg}`);
     else parsed.only.push(arg);
   }
@@ -131,8 +149,67 @@ function parse(args) {
 }
 
 function usage(problem) {
-  console.error(`${problem}\nUsage: npm run app-tests -- [--model <name>] [--app <path>] [--version <v>] [--podman] [--hidden] [--port <n>] [group...]`);
+  console.error(`${problem}\nUsage: npm run app-tests -- [--model <name>] [--app <path>] [--version <v>] [--podman] [--stop-ollama] [--hidden] [--port <n>] [group...]`);
   process.exit(2);
+}
+
+/**
+ * The `ollama` system service (Ollama's Linux installer sets it up), for the checks that need
+ * Ollama stopped. Only with --stop-ollama, and only when the service is running: it is
+ * stopped with sudo (which asks for the password in this terminal) and always started again,
+ * after the run, a failure or Ctrl+C. Without --stop-ollama it is never touched.
+ */
+function ollamaService(allowed) {
+  const isActive = () => {
+    try {
+      return execFileSync("systemctl", ["is-active", "ollama"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() === "active";
+    } catch {
+      return false;
+    }
+  };
+  const running = allowed && isActive();
+  let stopped = false;
+  const service = {
+    /** Whether the checks may stop Ollama: --stop-ollama, and the service is running. */
+    managed: running,
+    /** Why the checks may not, for their skip message. */
+    reason: !allowed
+      ? "run with --stop-ollama to let the tests stop the Ollama service"
+      : "the `ollama` system service is not running (Ollama runs some other way); stop it yourself",
+    get stopped() {
+      return stopped;
+    },
+    stop() {
+      if (!running || stopped) return;
+      console.log("    Stopping the Ollama service for the next checks (sudo may ask for your password)…");
+      execFileSync("sudo", ["systemctl", "stop", "ollama"], { stdio: "inherit" });
+      stopped = true;
+    },
+    restore() {
+      if (!stopped) return;
+      console.log("\nStarting the Ollama service again (sudo may ask for your password)…");
+      try {
+        execFileSync("sudo", ["systemctl", "start", "ollama"], { stdio: "inherit" });
+        stopped = false;
+      } catch {
+        console.error("Could not start Ollama again: run `sudo systemctl start ollama`.");
+      }
+    },
+  };
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => {
+      for (const undo of onInterrupt) {
+        try {
+          undo();
+        } catch {
+          // Best effort: the next undo, and Ollama, still get their turn.
+        }
+      }
+      service.restore();
+      process.exit(130);
+    });
+  }
+  return service;
 }
 
 function findApp(given) {

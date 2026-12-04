@@ -56,3 +56,38 @@ export async function ollamaAnswers() {
     return false;
   }
 }
+
+/** Skips unless Ollama answers and has `options.model`; returns the model's name. */
+export async function needModel(options) {
+  if (!options.model) throw new Skip("no --model given");
+  let names;
+  try {
+    const response = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(3000) });
+    names = (await response.json()).models.map((model) => model.name);
+  } catch {
+    throw new Skip("Ollama is not answering on http://127.0.0.1:11434: start it (or install it) and run again");
+  }
+  const wanted = options.model.includes(":") ? options.model : `${options.model}:latest`;
+  if (!names.includes(wanted)) throw new Skip(`Ollama does not have ${options.model}: \`ollama pull ${options.model}\``);
+  return options.model;
+}
+
+const REPLY = ".line.ai:not(.streaming):not(.thinking)";
+
+/** Sends a message and returns the finished reply's text; waits as long as a small model on
+ * a CPU needs, not a fixed time. */
+export async function ask(driver, text) {
+  const before = (await driver.findAll(REPLY)).length;
+  await driver.type('[aria-label="Message"]', text);
+  await driver.click(".composer button[type=submit]");
+  await until(
+    async () => (await driver.findAll(REPLY)).length > before,
+    () => "no reply arrived within 5 minutes",
+    300_000,
+  );
+  const replies = await driver.call("POST", driver.s("/execute/sync"), {
+    script: `return [...document.querySelectorAll(${JSON.stringify(REPLY)})].map((e) => e.textContent);`,
+    args: [],
+  });
+  return replies[replies.length - 1];
+}

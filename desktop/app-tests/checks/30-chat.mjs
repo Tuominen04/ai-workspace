@@ -5,57 +5,14 @@
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Skip } from "../support.mjs";
-import { button, sleep, tab } from "../webdriver.mjs";
+import { Skip, ask, needModel, until } from "../support.mjs";
+import { button, tab } from "../webdriver.mjs";
 
-const OLLAMA = "http://127.0.0.1:11434";
 const CODEWORD = "PELICAN-7";
 const PROJECT = "chat-test";
 
-/** Skips unless Ollama answers and has the model; returns the model's name. */
-async function needModel(options) {
-  if (!options.model) throw new Skip("no --model given");
-  let names;
-  try {
-    const response = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(3000) });
-    names = (await response.json()).models.map((model) => model.name);
-  } catch {
-    throw new Skip(`Ollama is not answering on ${OLLAMA}: start it (or install it) and run again`);
-  }
-  const wanted = options.model.includes(":") ? options.model : `${options.model}:latest`;
-  if (!names.includes(wanted)) throw new Skip(`Ollama does not have ${options.model}: \`ollama pull ${options.model}\``);
-  return options.model;
-}
-
-async function until(test, message, timeout = 15_000) {
-  const end = Date.now() + timeout;
-  while (Date.now() < end) {
-    if (await test()) return;
-    await sleep(250);
-  }
-  throw new Error(await message());
-}
-
 function context(driver) {
   return driver.textOf("details.context");
-}
-
-/** Sends a message and returns the finished reply's text. */
-async function ask(driver, text) {
-  const before = (await driver.findAll(".line.ai:not(.streaming):not(.thinking)")).length;
-  await driver.type('[aria-label="Message"]', text);
-  await driver.click(".composer button[type=submit]");
-  // A small model on a CPU can take minutes; wait for the reply to finish, not a fixed time.
-  await until(
-    async () => (await driver.findAll(".line.ai:not(.streaming):not(.thinking)")).length > before,
-    () => "no reply arrived within 5 minutes",
-    300_000,
-  );
-  const replies = await driver.call("POST", driver.s("/execute/sync"), {
-    script: "return [...document.querySelectorAll('.line.ai:not(.streaming):not(.thinking)')].map((e) => e.textContent);",
-    args: [],
-  });
-  return replies[replies.length - 1];
 }
 
 let ready = false;

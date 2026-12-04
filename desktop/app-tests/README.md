@@ -31,11 +31,21 @@ nothing does. So before a run:
    `ollama serve` in another terminal.
 2. Make sure that Ollama has the model: `ollama list`; if it is missing,
    `ollama pull qwen3:1.7b`. Models in Ollama's Podman container are separate and do not count.
-3. For `--podman`: the Podman group needs nothing else answering on port 11434, while the chat
-   and error groups need Ollama running. So run them separately: first without `--podman`, then
-   stop the installed Ollama (`sudo systemctl stop ollama`), have the image pulled
-   (`podman pull docker.io/ollama/ollama:latest`) and run `npm run app-tests -- --podman podman`.
-   Start Ollama again afterwards (`sudo systemctl start ollama`).
+3. For `--podman`: have the image pulled (`podman pull docker.io/ollama/ollama:latest`).
+
+The whole release run is then one command:
+
+```bash
+npm run app-tests -- --model qwen3:1.7b --podman --stop-ollama
+```
+
+With `--stop-ollama`, the runner stops the `ollama` system service once, after the checks that
+need it running, for the checks that need it stopped (Ollama stopping mid-chat, and the Podman
+group), and starts it again at the end, also after a failure or Ctrl+C. It uses
+`sudo systemctl stop ollama` and `sudo systemctl start ollama`, so sudo may ask for your password
+in the terminal, once or twice. The password goes straight to sudo: the tests never see, store
+or log it. Without `--stop-ollama` the tests never touch your Ollama; the stopped-Ollama checks
+are then skipped, or, for the Podman group, run only if you stopped Ollama yourself.
 
 ## Running
 
@@ -51,6 +61,7 @@ npm run app-tests -- --model qwen3:1.7b
 | `--app <path>` | Test this file instead of the installed `ai-workspace`: an AppImage or a build such as `../target/release/ai-workspace`. |
 | `--version <v>` | The version for the results folder, when it cannot be read from the package or the AppImage's name. |
 | `--podman` | Also run the Ollama-in-Podman checks (the image must already be pulled). |
+| `--stop-ollama` | Let the checks that need Ollama stopped stop the `ollama` system service with sudo; it is always started again (see "Before a run"). |
 | `--hidden` | Run in a virtual display (Xvfb) instead of showing the window. |
 | `--port <n>` | tauri-driver's port, 4444 unless taken. |
 | `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words. |
@@ -63,12 +74,12 @@ npm run app-tests -- --model qwen3:1.7b
 | `20-projects` | model on Overview, clone, rename, archive and restore, delete to the run's Trash | nothing |
 | `30-chat` | a chat that answers from a project note, the secret block list, grant and revoke in the context list, the session note on ending | `--model` and a running Ollama with it |
 | `40-errors` | a model Ollama does not have: named, with the command that downloads it, at the start and on sending | a running Ollama (any models) |
-| `50-podman` | with `runtime = "podman"`, a session starts the `ai-workspace-ollama` container and ending it stops the container | `--podman`, Podman, the image pulled, no other Ollama running |
+| `45-ollama-stopped` | Ollama stopping during a chat: the next message says it stopped answering | `--stop-ollama`, `--model` |
+| `50-podman` | with `runtime = "podman"`, a session starts the `ai-workspace-ollama` container and ending it stops the container | `--podman`, Podman, the image pulled; `--stop-ollama`, or your Ollama already stopped |
 
 Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the
-menu, how the window looks, your desktop's Trash view, a graphics card in Podman, an Ollama
-stopped in the middle of a chat, and closing the window with an answered chat (the same note
-prompt is tested through **End session**).
+menu, how the window looks, your desktop's Trash view, a graphics card in Podman, and closing
+the window with an answered chat (the same note prompt is tested through **End session**).
 
 ## Results
 
@@ -81,7 +92,7 @@ Each run gets its own folder, kept after the run:
   projects-workspace/  the project checks' workspace
   chat-workspace/  the chat checks' workspace, with the saved session note
   granted-folder/  the folder the chat checks grant and revoke
-  errors-workspace/, podman-workspace/  the error and Podman checks' workspaces
+  errors-workspace/, stopped-workspace/, podman-workspace/  the error, stopped-Ollama and Podman checks' workspaces
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks
   <check>.png/.txt a screenshot and the window's text for each failed check
