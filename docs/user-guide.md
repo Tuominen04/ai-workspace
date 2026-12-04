@@ -106,12 +106,16 @@ anything itself, so you fetch the image once:
 
 2. Open your workspace's configuration file: `Config/workspace.toml` inside your workspace
    folder (`~/AI/Config/workspace.toml` unless you chose another folder; **Configuration** in
-   the app shows the exact path as "Configuration file"). Add this line near the top, above
-   any `[table]`:
+   the app shows the exact path as "Configuration file"). It has a `runtime = "ollama"` line;
+   change it to:
 
    ```toml
    runtime = "podman"
    ```
+
+   Change the line rather than adding a second one: two `runtime` lines make the file invalid
+   ("duplicate key"). In an older workspace without the line, add it near the top, above any
+   `[table]`.
 
 3. Start a chat session. The line above the context list says which Ollama answers: "Started
    Ollama in the ai-workspace-ollama container" when the app started it, "Using Ollama in the
