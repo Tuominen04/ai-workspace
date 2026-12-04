@@ -723,4 +723,4 @@ the loop without downloading models in CI.
 
 Status
 
-Proposed
+Accepted

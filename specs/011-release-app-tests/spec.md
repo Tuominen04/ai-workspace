@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: The maintainer wants the release checklist's steps to run as automated tests of the real, installed app: kept in the repository, run with one command on the maintainer's own computer and test machines, with their results under `~/ai-local/release/v<version>/`. They must never run in CI or with the other tests. Decisions are recorded in ADR-0018.
 
