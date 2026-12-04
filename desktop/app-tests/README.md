@@ -48,6 +48,7 @@ Each run gets its own folder, kept after the run:
 ~/ai-local/release/v<version>/run-<date>-<time>/
   report.md        passed / failed / skipped per check, ready for docs/checklist/v<version>.md
   workspace/       the test workspace (and workspace-2/ from the folder switch)
+  projects-workspace/  the project checks' workspace
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks
   <check>.png/.txt a screenshot and the window's text for each failed check
@@ -60,9 +61,11 @@ and nothing is downloaded: a missing model or Ollama image skips the checks that
 
 ## Writing checks
 
-Each file in `checks/` exports a `group`: a name, whether it needs its own Trash
+Each file in `checks/` exports a `group`, run in the order of the file names (`10-workspace`,
+`20-projects`, …): a name, optionally a workspace folder of its own (`workspace`, a folder in
+the run folder that the app is pointed at before it starts), whether it needs its own Trash
 (`ownTrash`), and its checks in order. A check is `{ name, run({ driver, run, options }) }`;
 it throws to fail and throws `Skip` (from `support.mjs`) when something it needs is missing.
 `webdriver.mjs` is a small WebDriver client over plain HTTP (no dependency): `click`,
-`type`, `waitFor` (CSS, or XPath when the selector starts with `/`), `waitForText` and
-`screenshot`. Don't name files `*.test.*` or `*.spec.*`.
+`contextClick`, `type`, `waitFor` (CSS, or XPath when the selector starts with `/`),
+`waitForText` and `screenshot`. Don't name files `*.test.*` or `*.spec.*`.

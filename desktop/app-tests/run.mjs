@@ -50,6 +50,8 @@ if (groups.length === 0) {
 const results = [];
 for (const group of groups) {
   console.log(`## ${group.name}`);
+  // A group may start in a workspace folder of its own, set before the app starts.
+  if (group.workspace) setWorkspace(run, join(run.dir, group.workspace));
   const env = { ...process.env, XDG_CONFIG_HOME: run.config };
   if (group.ownTrash) env.XDG_DATA_HOME = run.data;
   const driverProcess = await startTauriDriver(env);
@@ -174,10 +176,14 @@ function makeRunFolder(forVersion) {
   const folders = { dir, workspace: join(dir, "workspace"), config: join(dir, "config"), data: join(dir, "data") };
   mkdirSync(join(folders.config, "ai-workspace"), { recursive: true });
   mkdirSync(folders.data, { recursive: true });
-  // The app's per-user settings, pointing at a workspace that does not exist yet: the app
-  // starts with "no workspace", and never falls back to ~/AI.
-  writeFileSync(join(folders.config, "ai-workspace", "config.toml"), `workspace_root = ${JSON.stringify(folders.workspace)}\n`);
+  setWorkspace(folders, folders.workspace);
   return folders;
+}
+
+/** The app's per-user settings, pointing at `folder`, which need not exist yet: the app then
+ * starts with "no workspace", and never falls back to ~/AI. */
+function setWorkspace(folders, folder) {
+  writeFileSync(join(folders.config, "ai-workspace", "config.toml"), `workspace_root = ${JSON.stringify(folder)}\n`);
 }
 
 /** Stops before anything is created when a tool the tests need is missing. */

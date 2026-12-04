@@ -1,0 +1,138 @@
+// Section 4 of the release checklist: setting a project's model, clone, rename, archive,
+// restore and delete. In a workspace of its own, with the run's own Trash, so a deleted test
+// project never reaches the desktop's Trash.
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { button, sleep, tab } from "../webdriver.mjs";
+
+/** Waits until `test()` is true, or fails with `message`. */
+async function until(test, message, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (test()) return;
+    await sleep(250);
+  }
+  throw new Error(message());
+}
+
+function projectItem(name) {
+  return `//nav[@aria-label='Projects']//button[normalize-space()='${name}']`;
+}
+
+function archivedItem(name) {
+  return `//nav[@aria-label='Archived projects']//button[normalize-space()='${name}']`;
+}
+
+function menuItem(label) {
+  return `//*[@role='menu']//*[@role='menuitem' and normalize-space()='${label}']`;
+}
+
+function folders(dir) {
+  return existsSync(dir) ? readdirSync(dir).filter((name) => name !== "Archive").sort() : [];
+}
+
+export const group = {
+  name: "Projects",
+  workspace: "projects-workspace",
+  ownTrash: true,
+  checks: [
+    {
+      name: "A new workspace with a project to work on",
+      async run({ driver, run }) {
+        const workspace = join(run.dir, "projects-workspace");
+        await driver.click(button("Initialize the workspace"));
+        await until(
+          () => existsSync(join(workspace, "Config", "workspace.toml")),
+          () => `${workspace} was not initialized`,
+        );
+        await driver.click(button("+ New project"));
+        await driver.type('[aria-label="Project name"]', "Alpha");
+        await driver.click(button("Create"));
+        await until(
+          () => existsSync(join(workspace, "Projects", "alpha", "project.toml")),
+          () => "Projects/alpha/project.toml was not created",
+        );
+        await driver.waitFor(projectItem("alpha"));
+      },
+    },
+    {
+      name: "Changing a project's model on Overview writes it to project.toml",
+      async run({ driver, run, options }) {
+        const model = options.model ?? "release-test-model";
+        const file = join(run.dir, "projects-workspace", "Projects", "alpha", "project.toml");
+        await driver.click(projectItem("alpha"));
+        await driver.click(tab("Overview"));
+        await driver.click(button("Change"));
+        await driver.type('[aria-label="Model name"]', model);
+        await driver.click(button("Save"));
+        await until(
+          () => readFileSync(file, "utf8").includes(`model = ${JSON.stringify(model)}`),
+          () => `project.toml does not name the model ${model}:\n${readFileSync(file, "utf8")}`,
+        );
+      },
+    },
+    {
+      name: "Clone copies a project to a new folder",
+      async run({ driver, run }) {
+        const projects = join(run.dir, "projects-workspace", "Projects");
+        await driver.contextClick(projectItem("alpha"));
+        await driver.click(menuItem("Clone"));
+        await until(
+          () => existsSync(join(projects, "alpha-clone", "project.toml")),
+          () => `no Projects/alpha-clone; the projects are ${folders(projects).join(", ")}`,
+        );
+        await driver.waitFor(projectItem("alpha-clone"));
+      },
+    },
+    {
+      name: "Rename gives a project a new name and folder",
+      async run({ driver, run }) {
+        const projects = join(run.dir, "projects-workspace", "Projects");
+        await driver.contextClick(projectItem("alpha-clone"));
+        await driver.click(menuItem("Rename…"));
+        await driver.type('[aria-label="New name"]', "Beta");
+        await driver.click(button("Rename"));
+        await until(
+          () => !existsSync(join(projects, "alpha-clone")) && existsSync(join(projects, "beta")),
+          () => `expected Projects/beta in place of alpha-clone; the projects are ${folders(projects).join(", ")}`,
+        );
+        await driver.waitFor(projectItem("beta"));
+      },
+    },
+    {
+      name: "Archive moves a project into Projects/Archive, and Restore brings it back",
+      async run({ driver, run }) {
+        const projects = join(run.dir, "projects-workspace", "Projects");
+        await driver.contextClick(projectItem("alpha"));
+        await driver.click(menuItem("Archive"));
+        await until(
+          () => existsSync(join(projects, "Archive", "alpha")) && !existsSync(join(projects, "alpha")),
+          () => "alpha did not move into Projects/Archive",
+        );
+        await driver.click("//button[starts-with(normalize-space(), 'Archived (')]");
+        await driver.contextClick(archivedItem("alpha"));
+        await driver.click(menuItem("Restore"));
+        await until(
+          () => existsSync(join(projects, "alpha", "project.toml")) && !existsSync(join(projects, "Archive", "alpha")),
+          () => "alpha was not restored from Projects/Archive",
+        );
+      },
+    },
+    {
+      name: "Delete moves a project to the Trash (the run's own)",
+      async run({ driver, run }) {
+        const projects = join(run.dir, "projects-workspace", "Projects");
+        const trash = join(run.data, "Trash", "files");
+        await driver.click("//nav//*[normalize-space()='Whole workspace']").catch(() => {});
+        await driver.contextClick(projectItem("beta"));
+        await driver.click(menuItem("Delete…"));
+        await driver.click(button("Move to Trash"));
+        await until(
+          () => !existsSync(join(projects, "beta")) && folders(trash).some((name) => name.startsWith("beta")),
+          () => `beta is not in ${trash} (it holds ${folders(trash).join(", ") || "nothing"})`,
+        );
+      },
+    },
+  ],
+};

@@ -72,6 +72,26 @@ export class Driver {
     await this.call("POST", this.s(`/element/${id}/click`), {});
   }
 
+  /** A right-click on the element, as a person opens a context menu. */
+  async contextClick(selector, options) {
+    const id = await this.waitFor(selector, options);
+    await this.call("POST", this.s("/actions"), {
+      actions: [
+        {
+          type: "pointer",
+          id: "mouse",
+          parameters: { pointerType: "mouse" },
+          actions: [
+            { type: "pointerMove", origin: { [ELEMENT]: id }, x: 0, y: 0 },
+            { type: "pointerDown", button: 2 },
+            { type: "pointerUp", button: 2 },
+          ],
+        },
+      ],
+    });
+    await this.call("DELETE", this.s("/actions")).catch(() => {});
+  }
+
   async type(selector, text, options) {
     const id = await this.waitFor(selector, options);
     await this.call("POST", this.s(`/element/${id}/clear`), {}).catch(() => {});
