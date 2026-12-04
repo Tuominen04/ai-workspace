@@ -22,6 +22,18 @@ never in CI, and never with `npm test`, `npm run e2e` or `cargo test`.
 4. For `--hidden` only: Xvfb (`xvfb` on Ubuntu and Debian, `xorg-x11-server-Xvfb` on Fedora,
    `xvfb-run` on openSUSE).
 
+## Before a run
+
+The chat checks talk to whatever Ollama answers on `127.0.0.1:11434`, and are skipped when
+nothing does. So before a run:
+
+1. Start Ollama: `sudo systemctl start ollama` (Ollama's installer sets up this service), or
+   `ollama serve` in another terminal.
+2. Make sure that Ollama has the model: `ollama list`; if it is missing,
+   `ollama pull qwen3:1.7b`. Models in Ollama's Podman container are separate and do not count.
+3. For `--podman` only: stop the installed Ollama first (`sudo systemctl stop ollama`), so the
+   app starts its container, and have the image pulled (`podman pull docker.io/ollama/ollama`).
+
 ## Running
 
 From `desktop/`:
