@@ -1,6 +1,6 @@
 # Release checklist
 
-Run before tagging a release, on real hardware: the current Fedora release with real Ollama and a real model, and the other Linux test machines (section 5). Most steps are automated by the release tests (spec 011, ADR-0018): the real, installed app driven through WebDriver, against real Ollama and Podman. The rest is checked by hand below. Required since 1.0 (ADR-0016): copy this file into the release pull request as `docs/checklist/v<version>.md`, attach the test reports, tick each manual step, and note anything that failed. A failure is filed as an issue labelled `bug` and fixed before tagging.
+Run before tagging a release, on real hardware: the current Fedora release with real Ollama and a real model, and the other Linux test machines (section 5). Most steps are automated by the release tests: the real, installed app driven through WebDriver, against real Ollama and Podman. The rest is checked by hand below. Copy this file into the release pull request as `docs/checklist/v<version>.md`, attach the test reports, tick each manual step, and note anything that failed. A failure is filed as an issue labelled `bug` and fixed before tagging.
 
 Write down:
 
