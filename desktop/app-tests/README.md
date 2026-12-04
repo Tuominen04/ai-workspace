@@ -40,6 +40,18 @@ npm run app-tests -- --model qwen3:1.7b
 | `--port <n>` | tauri-driver's port, 4444 unless taken. |
 | `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words. |
 
+## What the checks cover
+
+| Group | Checks | Needs |
+|---|---|---|
+| `10-workspace` | no workspace, Initialize, a new project, choosing another folder | nothing |
+| `20-projects` | model on Overview, clone, rename, archive and restore, delete to the run's Trash | nothing |
+| `30-chat` | a chat that answers from a project note, the secret block list, grant and revoke in the context list, the session note on ending | `--model` and a running Ollama with it |
+
+Not covered, so still checked by hand (spec 011, "What stays manual"): opening the app from the
+menu, how the window looks, your desktop's Trash view, a graphics card in Podman, and closing
+the window with an answered chat (the same note prompt is tested through **End session**).
+
 ## Results
 
 Each run gets its own folder, kept after the run:
@@ -49,6 +61,8 @@ Each run gets its own folder, kept after the run:
   report.md        passed / failed / skipped per check, ready for docs/checklist/v<version>.md
   workspace/       the test workspace (and workspace-2/ from the folder switch)
   projects-workspace/  the project checks' workspace
+  chat-workspace/  the chat checks' workspace, with the saved session note
+  granted-folder/  the folder the chat checks grant and revoke
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks
   <check>.png/.txt a screenshot and the window's text for each failed check

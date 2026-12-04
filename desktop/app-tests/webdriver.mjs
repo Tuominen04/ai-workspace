@@ -118,6 +118,19 @@ export class Driver {
     throw new Error(`timed out after ${timeout / 1000} s waiting for the text "${text}"`);
   }
 
+  /** The text of the first element matching a CSS selector, shown or not ("" when none). */
+  async textOf(css) {
+    return this.call("POST", this.s("/execute/sync"), {
+      script: "const e = document.querySelector(arguments[0]); return e ? e.textContent : '';",
+      args: [css],
+    });
+  }
+
+  /** Closes the window, as the window's close button does. */
+  async closeWindow() {
+    await this.call("DELETE", this.s("/window"));
+  }
+
   /** A PNG of the window, as bytes. */
   async screenshot() {
     return Buffer.from(await this.call("GET", this.s("/screenshot")), "base64");
