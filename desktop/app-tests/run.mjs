@@ -10,7 +10,8 @@
 // --port <n> (tauri-driver's port, 4444), --stop-ollama (let the checks that need Ollama
 // stopped stop the `ollama` system service with sudo; it is always started again). Each run writes to
 // ~/ai-local/release/v<version>/run-<date>-<time>/ and never touches the real workspace,
-// settings or Trash; nothing is deleted and nothing is downloaded. See README.md.
+// settings or Trash; nothing it did not create is deleted and nothing is downloaded. The app's
+// connections are watched throughout (network.mjs). See README.md.
 
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +19,8 @@ import { homedir, hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Driver, sleep } from "./webdriver.mjs";
-import { Skip } from "./support.mjs";
+import { Skip, quitApp } from "./support.mjs";
+import { watchConnections } from "./network.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -53,13 +55,18 @@ if (groups.length === 0) {
 }
 
 const results = [];
+const network = watchConnections();
 for (const group of groups) {
   console.log(`## ${group.name}`);
-  // A group may start in a workspace folder of its own, set before the app starts.
+  // A group may start in a workspace folder of its own, set before the app starts, and may
+  // prepare files (such as a workspace to open) first.
   if (group.workspace) setWorkspace(run, join(run.dir, group.workspace));
-  const env = { ...process.env, XDG_CONFIG_HOME: run.config };
-  if (group.ownTrash) env.XDG_DATA_HOME = run.data;
+  if (group.prepare) group.prepare({ run, options });
+  const env = { ...process.env, XDG_CONFIG_HOME: run.config, ...(group.env ? group.env({ run }) : {}) };
+  // Its own data folder: the Trash of the delete checks, and the webview's storage (the theme).
+  if (group.ownData) env.XDG_DATA_HOME = run.data;
   const driverProcess = await startTauriDriver(env);
+  network.follow(driverProcess.pid);
   // Cut short, the app and tauri-driver are stopped too, before anything else is undone.
   const stopDriver = () => stop(driverProcess);
   onInterrupt.unshift(stopDriver);
@@ -67,6 +74,7 @@ for (const group of groups) {
   try {
     await driver.start(app);
     for (const check of group.checks) {
+      network.during(`${group.name}: ${check.name}`);
       const result = await runCheck(check, {
         driver,
         run,
@@ -74,6 +82,13 @@ for (const group of groups) {
         app,
         ollama,
         onInterrupt: (undo) => onInterrupt.push(undo),
+        // Closes the app and starts it again, as a person quitting and reopening it.
+        restart: async () => {
+          await quitApp(driver);
+          await driver.quit();
+          await sleep(1000);
+          await driver.start(app);
+        },
       });
       results.push({ group: group.name, ...result });
     }
@@ -81,6 +96,9 @@ for (const group of groups) {
     results.push({ group: group.name, name: "Starting the app", status: "failed", detail: error.message });
     console.log(`  FAILED  Starting the app: ${error.message}`);
   } finally {
+    // Quit the app the normal way first, so it stops what it started (an Ollama, a container):
+    // ending the WebDriver session alone kills it.
+    await quitApp(driver).catch(() => {});
     await driver.quit();
     stop(driverProcess);
     onInterrupt.splice(onInterrupt.indexOf(stopDriver), 1);
@@ -88,6 +106,10 @@ for (const group of groups) {
   }
 }
 
+const watched = network.finish();
+results.push({ group: "Network", ...watched });
+const shownStatus = { passed: "passed ", failed: "FAILED ", skipped: "skipped" }[watched.status];
+console.log(`## Network\n  ${shownStatus} ${watched.name}${watched.detail ? `: ${watched.detail}` : ""}`);
 ollama.restore();
 writeReport(results);
 process.exit(results.some((result) => result.status === "failed") ? 1 : 0);
@@ -286,8 +308,24 @@ function checkTools() {
 }
 
 async function startTauriDriver(env) {
+  // tauri-driver hands the app to WebKitWebDriver on the next port. One left over from an
+  // earlier run (cut short, or started by hand) would answer instead and start the app with
+  // that run's settings.
+  const nativePort = options.port + 1;
+  for (const port of [options.port, nativePort]) {
+    const taken = await fetch(`http://127.0.0.1:${port}/status`, { signal: AbortSignal.timeout(1000) }).then(
+      () => true,
+      () => false,
+    );
+    if (taken) {
+      console.error(
+        `Something already answers on port ${port}, probably tauri-driver or WebKitWebDriver from an earlier run: stop it (\`pkill -f WebKitWebDriver; pkill -f tauri-driver\`), or use --port.`,
+      );
+      process.exit(2);
+    }
+  }
   const command = options.hidden ? ["xvfb-run", "-a", "tauri-driver"] : ["tauri-driver"];
-  const child = spawn(command[0], [...command.slice(1), "--port", String(options.port)], {
+  const child = spawn(command[0], [...command.slice(1), "--port", String(options.port), "--native-port", String(nativePort)], {
     env,
     stdio: "ignore",
     detached: true,
@@ -332,6 +370,7 @@ function writeReport(all) {
   for (const result of all) {
     if (result.group !== current) {
       current = result.group;
+      if (lines[lines.length - 1] !== "") lines.push("");
       lines.push(`## ${current}`, "");
     }
     const mark = result.status === "passed" ? "x" : " ";

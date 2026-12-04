@@ -35,7 +35,17 @@ Set up once per machine as `desktop/app-tests/README.md` says (`tauri-driver`, W
 npm run app-tests -- --model <model> --podman --stop-ollama
 ```
 
-The window opens and the checks run (sudo asks for your password when the stopped-Ollama checks begin; the service is started again at the end). They cover: no workspace and Initialize, choosing the workspace folder, creating, cloning, renaming, archiving, restoring and deleting projects, setting a project's model, a chat that answers from a project note, the secret block list, granting and revoking, the session note on ending, a model Ollama does not have, Ollama stopping mid-chat, and Ollama in Podman.
+The window opens and the checks run (sudo asks for your password when the stopped-Ollama checks begin; the service is started again at the end). They cover:
+
+- **Workspace**: no workspace and Initialize, choosing the workspace folder, a 1.0 workspace opening and validating, `AI_WORKSPACE_HOME` and **Switch now**.
+- **Projects**: creating, cloning, renaming (and a taken name refused), archiving, restoring and deleting projects, setting a project's model, a broken `project.toml` in Validation.
+- **Screens**: Search in Base and in a project, and the theme applying and surviving a restart.
+- **Chat**: a chat that answers from a project note, a reply's formatting and links, the chat kept while switching tabs, the secret block list, granting and revoking, the session note on ending.
+- **Ollama**: a model Ollama does not have, Ollama stopping mid-chat, and the app's own Ollama started, explained and stopped.
+- **Podman**: a missing image, the container with the session, a chat in it, its volume kept, and a container you started left running.
+- **Network**: the app's connections, watched for the whole run.
+
+For the chat in the container, the model must be in the container's volume once (otherwise that one check is skipped); `desktop/app-tests/README.md`, "Before a run", gives the commands.
 
 - [ ] Every check passed, none skipped. Report: `~/ai-local/release/v<version>/run-…/report.md` (attach it).
 
@@ -43,30 +53,12 @@ The window opens and the checks run (sudo asks for your password when the stoppe
 
 What the release tests cannot judge or reach.
 
-### The app on the desktop
-
-- [ ] **AI Workspace** is in the applications menu and opens from it; `ai-workspace` in a terminal opens it too.
-- [ ] In a chat, formatting (a list or a table) renders, and a link in a reply is shown as text.
-- [ ] Switching to another tab, and to Whole workspace, and back keeps the chat.
-- [ ] **Search** finds a distinctive word from a note.
-- [ ] **Theme** System, Light and Dark all apply, and the choice survives a restart.
-- [ ] Close the window during an answered chat: it asks about a session note.
+- [ ] **AI Workspace** is in the applications menu and opens from it.
+- [ ] The window looks right: text, colours in Light and Dark, and a chat reply's list and table.
+- [ ] Close the window with its close button during an answered chat: it asks about a session note.
 - [ ] **Delete…** a project: it is in the Files app's Trash and can be restored from there.
-
-### Ollama
-
-- [ ] With the service stopped, **Start session** starts the app's own Ollama ("Started Ollama for this session"); **Overview** → **Change** lists no models, and the **?** at the end of its hint explains why. Closing the app leaves no `ollama serve` running (`pgrep -a ollama`). Start the service again.
-- [ ] Ollama in Podman (`runtime = "ollama"` changed to `"podman"` in `Config/workspace.toml`): without the image (`podman rmi docker.io/ollama/ollama:latest`), **Start session** says it is not downloaded and pulls nothing. Pull it again, and the model into the container (`podman exec ai-workspace-ollama ollama pull <model>`): a chat works, and after **End session** `podman volume ls` still lists `ai-workspace-ollama`.
-- [ ] A container you started yourself on `127.0.0.1:11434` is used and left running.
+- [ ] A copy of your real workspace (pointed to with `AI_WORKSPACE_HOME`) loads and validates, with all its projects and notes.
 - [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
-
-### Workspace
-
-- [ ] **Rename…** a project to the name of another: refused with "Already exists", and the message can be dismissed.
-- [ ] **Validation** reports a broken `project.toml` (a stray `[`); that project's Overview is refused with a pointer to Validation, and **Archive** still works on it.
-- [ ] With `AI_WORKSPACE_HOME` set to another folder, Configuration says the variable decides and **Switch now** goes back to the saved folder.
-- [ ] Nothing reaches the internet: with networking off (or watching `ss -tnp | grep ai-workspace`), everything except `podman pull` works, and the app only connects to `127.0.0.1:11434`.
-- [ ] An older workspace (one from 0.9, or a copy of your real one) loads and validates, with all its projects and notes.
 
 ## 4. Upgrade and removal
 

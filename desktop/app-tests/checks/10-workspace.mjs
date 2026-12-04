@@ -23,8 +23,8 @@ async function waitForFolders(folder, timeout = 15_000) {
 
 export const group = {
   name: "Workspace",
-  // The delete checks need their own Trash; these do not.
-  ownTrash: false,
+  // The delete checks need their own Trash and data folder; these do not.
+  ownData: false,
   checks: [
     {
       name: "With no workspace yet, the app says so for the chosen folder",

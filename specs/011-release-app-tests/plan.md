@@ -15,6 +15,8 @@ The app does not change. The work is a test suite, its runner and the checklist.
 4. **Errors and Podman**: missing model, stopped Ollama; with `--podman`, the container's start and stop.
 5. **Checklist**: `docs/checklist/release-checklist.md` becomes "run `npm run app-tests` on each machine and attach the report" plus the manual steps; `docs/release.md` and `CLAUDE.md` mention the suite and that it never runs in CI.
 
+6. **More of the checklist**: the remaining by-hand steps that WebDriver can reach, as listed in FR-008: an older workspace and `AI_WORKSPACE_HOME`, a taken name on rename, a broken `project.toml`, Search, the theme and its restart, a reply's formatting, switching tabs during a chat, the app's own Ollama, the Podman image and volume and a container started by someone else, and a watch on the app's connections. The runner gains what these need: a group may prepare files before the app starts (`prepare`), add environment variables (`env`), and use its own data folder (`ownData`, which replaces `ownTrash`); a check may restart the app; and each group ends by quitting the app through its own quit command, because ending the WebDriver session kills the app before it can stop an Ollama it started.
+
 Each pull request is tested by running the suite on Fedora (and a VM where it touches packages), with its report in the pull request.
 
 ## Risks
