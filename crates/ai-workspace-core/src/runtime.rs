@@ -691,32 +691,38 @@ fn wait_for_ollama_ready(timeout: Duration) -> bool {
 /// A Windows job object that ends every process in it when it is closed (spec 012, FR-007).
 #[cfg(windows)]
 pub mod windows_job {
-    use std::os::windows::io::AsRawHandle;
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use std::process::Child;
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Foundation::HANDLE;
     use windows_sys::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
         SetInformationJobObject,
     };
 
-    pub struct Job(HANDLE);
+    /// A job object that ends every process in it when dropped: with KILL_ON_JOB_CLOSE,
+    /// closing the last handle to the job ends them. An `OwnedHandle`, so the job (and the
+    /// `RuntimeManager` and `Session` holding it) can move between threads, as the desktop's
+    /// commands need, and the handle is closed exactly once.
+    pub struct Job(OwnedHandle);
 
     impl Job {
         /// A new job holding `child`; processes `child` starts later join it too.
         pub fn holding(child: &Child) -> std::io::Result<Self> {
-            // SAFETY: plain Win32 calls on a handle this function owns (closed by Drop, also
-            // on the error paths below) and on the child's own process handle.
+            // SAFETY: plain Win32 calls on a handle this function owns from the moment it is
+            // created (closed by `OwnedHandle`, also on the error paths below) and on the
+            // child's own process handle.
             unsafe {
                 let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
                 if handle.is_null() {
                     return Err(std::io::Error::last_os_error());
                 }
-                let job = Job(handle);
+                let job = Job(OwnedHandle::from_raw_handle(handle));
+                let raw = job.0.as_raw_handle() as HANDLE;
                 let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
                 limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
                 if SetInformationJobObject(
-                    job.0,
+                    raw,
                     JobObjectExtendedLimitInformation,
                     (&raw const limits).cast(),
                     std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
@@ -724,20 +730,10 @@ pub mod windows_job {
                 {
                     return Err(std::io::Error::last_os_error());
                 }
-                if AssignProcessToJobObject(job.0, child.as_raw_handle() as HANDLE) == 0 {
+                if AssignProcessToJobObject(raw, child.as_raw_handle() as HANDLE) == 0 {
                     return Err(std::io::Error::last_os_error());
                 }
                 Ok(job)
-            }
-        }
-    }
-
-    impl Drop for Job {
-        fn drop(&mut self) {
-            // SAFETY: the handle came from CreateJobObjectW and is closed once, here. With
-            // KILL_ON_JOB_CLOSE, closing the last handle ends every process in the job.
-            unsafe {
-                CloseHandle(self.0);
             }
         }
     }
