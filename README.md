@@ -70,8 +70,9 @@ Download the file for your system from the latest
   ./ai-workspace-<version>-x86_64.AppImage
   ```
 
-  An AppImage needs FUSE 2. If it says FUSE is missing, install it (`libfuse2` on openSUSE,
-  `fuse2` on Arch, `libfuse2t64` on Ubuntu 24.04 and Debian 13) and run it again.
+  An AppImage needs FUSE 2, which most desktops already have (openSUSE 16 did). If it says
+  FUSE is missing, install it (`libfuse2t64` on Ubuntu 24.04 and Debian 13, `fuse2` on Arch,
+  `libfuse2` on openSUSE) and run it again.
 
 Open **AI Workspace** from the applications menu (or run `ai-workspace`), or start the AppImage.
 

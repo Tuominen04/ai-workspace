@@ -684,7 +684,7 @@ a sandbox that would break the permission model.
 
 Status
 
-Proposed
+Accepted (1.1.0)
 
 ---
 
