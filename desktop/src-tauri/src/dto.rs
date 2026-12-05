@@ -598,7 +598,7 @@ pub struct RootSaved {
 pub struct SwitchOffer {
     /// The folder the variable names, in use now.
     pub variable_root: String,
-    /// The folder Switch now would use: the saved one, else `~/AI`.
+    /// The folder Switch now would use: the saved one, else `~/AI-Workspace`.
     pub saved_root: String,
     /// Where that folder comes from, in words.
     pub saved_source: String,

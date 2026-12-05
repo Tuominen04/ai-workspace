@@ -22,11 +22,11 @@ Everything AI Workspace does, for the person using it. To install, update or rem
 
 ## The workspace
 
-Everything lives in one folder, `~/AI` unless you choose another. The app creates it only when
+Everything lives in one folder, `~/AI-Workspace` unless you choose another. The app creates it only when
 you press **Initialize the workspace** (it offers that the first time):
 
 ```text
-~/AI/
+~/AI-Workspace/
 ├── Base/        notes every project shares (about you, your systems, your habits)
 ├── Projects/    one folder per project
 │   ├── home-lab/
@@ -105,7 +105,7 @@ anything itself, so you fetch the image once:
    ```
 
 2. Open your workspace's configuration file: `Config/workspace.toml` inside your workspace
-   folder (`~/AI/Config/workspace.toml` unless you chose another folder; **Configuration** in
+   folder (`~/AI-Workspace/Config/workspace.toml` unless you chose another folder; **Configuration** in
    the app shows the exact path as "Configuration file"). It has a `runtime = "ollama"` line;
    change it to:
 
@@ -272,7 +272,7 @@ can be put away.
 
 ## Choosing the workspace folder
 
-To use another folder than `~/AI`, create it and choose it under **Configuration** →
+To use another folder than `~/AI-Workspace`, create it and choose it under **Configuration** →
 **Workspace folder**. An open chat is ended first. The choice is saved in
 `~/.config/ai-workspace/config.toml`:
 
@@ -282,7 +282,7 @@ workspace_root = "/home/you/ai-local/workspaces"
 
 If the `AI_WORKSPACE_HOME` environment variable is set, it decides instead; Configuration says
 so and offers **Switch now** to use your saved folder until the app restarts. Delete the config
-file to go back to `~/AI`. If the folder has no workspace yet, the app creates nothing in it:
+file to go back to `~/AI-Workspace`. If the folder has no workspace yet, the app creates nothing in it:
 **Whole workspace** → **Overview** says so, and **Initialize the workspace** creates the
 standard folders and `Config/workspace.toml`.
 

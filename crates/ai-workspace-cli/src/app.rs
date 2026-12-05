@@ -567,13 +567,13 @@ fn print_help() {
     outln!();
     outln!("Usage:");
     outln!("  {cmd}           Launch an interactive workspace session");
-    outln!("  {cmd} init      Create the standard ~/AI directory layout");
+    outln!("  {cmd} init      Create the standard ~/AI-Workspace directory layout");
     outln!("  {cmd} status    Show discovered workspaces and root paths");
     outln!("  {cmd} validate  Validate workspace and project definitions");
     outln!("  {cmd} config show");
     outln!("{pad}Show workspace configuration");
     outln!("  {cmd} {USAGE_CONFIG_SET_ROOT}");
-    outln!("{pad}Remember PATH as the workspace folder (instead of ~/AI)");
+    outln!("{pad}Remember PATH as the workspace folder (instead of ~/AI-Workspace)");
     outln!("  {cmd} {USAGE_PROJECT_CREATE}");
     outln!("{pad}Create a managed project workspace");
     outln!("  {cmd} {USAGE_PROJECT_SHOW}");

@@ -79,7 +79,7 @@ Project details, search and permission changes are refused while validation repo
 issues, as on the command line.
 
 The app finds the workspace as follows: `AI_WORKSPACE_HOME`, else `workspace_root` in
-`~/.config/ai-workspace/config.toml`, else `~/AI`.
+`~/.config/ai-workspace/config.toml`, else `~/AI-Workspace`.
 
 ## Installing
 

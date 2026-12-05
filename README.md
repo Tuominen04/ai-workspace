@@ -7,7 +7,7 @@ in a folder you choose, and the app connects to nothing but Ollama on `127.0.0.1
 
 ## How it works
 
-- **Projects.** A workspace is a folder (`~/AI` unless you choose another) with a `Base`
+- **Projects.** A workspace is a folder (`~/AI-Workspace` unless you choose another) with a `Base`
   folder of notes every project shares, and a `Projects` folder with one folder per project.
 - **Chat.** Open a project and chat. The model reads the project's Markdown notes and the
   Base notes, and nothing else unless you grant it more, for that chat only.
@@ -79,10 +79,10 @@ Open **AI Workspace** from the applications menu (or run `ai-workspace`), or sta
 ### 3. First chat
 
 1. The first time, the app says there is no workspace yet: **Initialize the workspace**
-   creates `~/AI` with its folders. (To use another folder, choose it first under
+   creates `~/AI-Workspace` with its folders. (To use another folder, choose it first under
    **Configuration**.)
 2. **New project** in the sidebar: give it a name, for example "Home Lab".
-3. Put some Markdown notes (`.md` files) in its folder, `~/AI/Projects/home-lab/`.
+3. Put some Markdown notes (`.md` files) in its folder, `~/AI-Workspace/Projects/home-lab/`.
 4. On the project's **Overview**, **Change** the model to the one you downloaded.
 5. Open **Chat**, **Start session**, and ask about your notes.
 

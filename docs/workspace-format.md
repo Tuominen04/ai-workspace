@@ -21,7 +21,7 @@ never the fixture.
 ## Layout
 
 ```text
-<workspace>/                    ~/AI unless chosen otherwise (see "User settings")
+<workspace>/                    ~/AI-Workspace unless chosen otherwise (see "User settings")
 ├── Base/                       notes shared by every project; Markdown read, three levels deep
 ├── Projects/
 │   ├── <project>/              one folder per project; its name is the project's folder name
@@ -133,7 +133,7 @@ Outside the workspace, `~/.config/ai-workspace/config.toml` (or under `$XDG_CONF
 holds the one per-user setting:
 
 ```toml
-workspace_root = "/home/me/ai-local/workspaces"   # optional; ~/AI if missing
+workspace_root = "/home/me/ai-local/workspaces"   # optional; ~/AI-Workspace if missing
 ```
 
 The `AI_WORKSPACE_HOME` environment variable, when set, decides instead. The app's only other
