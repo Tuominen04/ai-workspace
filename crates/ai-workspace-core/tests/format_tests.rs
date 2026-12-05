@@ -166,7 +166,7 @@ fn an_archived_1_0_project_restores() {
 #[test]
 fn the_1_0_user_settings_file_is_read() {
     let root = read_user_root(&fixture().join("user-config-1.0.toml")).expect("readable");
-    assert_eq!(root, Some(PathBuf::from("/home/me/AI-Workspace")));
+    assert_eq!(root, Some(PathBuf::from("/home/me/AI")));
 }
 
 /// The per-user settings file belongs to one computer and is never copied between systems:
