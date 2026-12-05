@@ -22,5 +22,8 @@ trash = "5.4"
 # Programs the app starts get only their standard streams (runtime::child_command); already in
 # the lock file through `trash`.
 libc = "0.2"
+# On Windows, the Ollama the app starts is put in a job object so its model runners stop with
+# it (spec 012); already in the lock file through Tauri and `trash`.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 assert_cmd = "2"
 predicates = "3"

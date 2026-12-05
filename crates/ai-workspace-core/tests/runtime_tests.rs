@@ -461,3 +461,43 @@ fn the_ollama_the_app_starts_has_cloud_features_off() {
         "OLLAMA_NO_CLOUD=1 is not set for ollama serve"
     );
 }
+
+// Ollama in Podman needs a virtual machine on Windows, which the app does not manage; a session
+// there says so instead of starting (spec 012, FR-008).
+#[cfg(windows)]
+#[test]
+fn podman_is_refused_on_windows_with_the_setting_named() {
+    use ai_workspace_core::config::{PodmanSettings, Runtime};
+
+    let error = RuntimeManager::new()
+        .ensure_runtime(Runtime::Podman, &PodmanSettings::default())
+        .expect_err("Podman is not used on Windows");
+    assert!(matches!(error, AppError::PodmanNotSupported));
+    let text = error.to_string();
+    assert!(text.contains("runtime = \"ollama\""), "{text}");
+    assert!(text.contains("Config/workspace.toml"), "{text}");
+}
+
+// Closing the job the app puts its Ollama in ends the processes in it, so Ollama's model
+// runners do not outlive the session (spec 012, FR-007).
+#[cfg(windows)]
+#[test]
+fn closing_the_job_ends_the_process_in_it() {
+    use ai_workspace_core::runtime::{child_command, windows_job::Job};
+    use std::time::{Duration, Instant};
+
+    // A process that would run for half a minute, and starts one of its own (ping).
+    let mut child = child_command("cmd")
+        .args(["/c", "ping -n 30 127.0.0.1 >nul"])
+        .spawn()
+        .expect("start cmd");
+    let job = Job::holding(&child).expect("a job holds the process");
+    assert!(child.try_wait().expect("status").is_none(), "still running");
+
+    drop(job);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while child.try_wait().expect("status").is_none() {
+        assert!(Instant::now() < deadline, "the process outlived its job");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
