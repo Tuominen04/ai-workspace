@@ -50,6 +50,27 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace --exclude ai-workspace-desktop
 
+  # The core and the CLI on Windows (spec 012, ADR-0020): lint for the Windows-only code and
+  # the same tests, so the core stays portable. Format is checked once, above.
+  check-windows:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --exclude ai-workspace-desktop --all-targets -- -D warnings
+
+      # As on Linux; the tests that run the binary also set USERPROFILE and APPDATA.
+      - name: Test
+        run: cargo test --locked --workspace --exclude ai-workspace-desktop
+
   # The desktop app's Rust shell (ADR-0009).
   desktop-shell:
     needs: changes

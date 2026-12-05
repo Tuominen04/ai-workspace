@@ -30,7 +30,7 @@ impl RootSource {
         match self {
             Self::Environment => format!("environment variable {WORKSPACE_ROOT_ENV}"),
             Self::UserConfig(path) => format!("user config file {}", path.display()),
-            Self::Default => "default location (~/AI)".to_string(),
+            Self::Default => format!("default location ({})", platform::DEFAULT_ROOT_SHOWN),
         }
     }
 }
@@ -138,8 +138,9 @@ pub fn env_root_override() -> Option<PathBuf> {
     env::var_os(WORKSPACE_ROOT_ENV).map(PathBuf::from)
 }
 
-/// Path of the per-user settings file: `$XDG_CONFIG_HOME/ai-workspace/config.toml`
-/// when that variable holds an absolute path, else `~/.config/ai-workspace/config.toml`.
+/// Path of the per-user settings file: on Linux `$XDG_CONFIG_HOME/ai-workspace/config.toml`
+/// when that variable holds an absolute path, else `~/.config/ai-workspace/config.toml`; on
+/// Windows `%APPDATA%\ai-workspace\config.toml`.
 pub fn user_config_file() -> Result<PathBuf> {
     Ok(platform::user_config_dir()?
         .join(USER_CONFIG_DIR_NAME)
@@ -210,15 +211,19 @@ pub fn canonical_workspace_root(input: &str) -> Result<PathBuf> {
 
     let expanded = if input == "~" {
         home_dir()?
-    } else if let Some(rest) = input.strip_prefix("~/") {
+    } else if let Some(rest) = input
+        .strip_prefix("~/")
+        .or_else(|| input.strip_prefix(platform::HOME_PREFIX_ALT))
+    {
         home_dir()?.join(rest)
     } else {
         PathBuf::from(input)
     };
 
-    let canonical = fs::canonicalize(&expanded).map_err(|_| {
+    let canonical = canonical(&expanded).map_err(|_| {
         reject(format!(
-            "it does not exist; create it first, for example with `mkdir -p '{input}'`"
+            "it does not exist; create it first, for example with `{}`",
+            platform::mkdir_example(input)
         ))
     })?;
     if !canonical.is_dir() {
@@ -233,34 +238,86 @@ pub fn canonical_local_existing_path(input: &str) -> Result<PathBuf> {
         return Err(AppError::InvalidPermissionPath(input.to_string()));
     }
 
-    std::fs::canonicalize(&candidate)
-        .map_err(|_| AppError::InvalidPermissionPath(input.to_string()))
+    canonical(&candidate).map_err(|_| AppError::InvalidPermissionPath(input.to_string()))
+}
+
+/// The canonical absolute form of an existing path, as the system shows it. On Windows,
+/// `fs::canonicalize` adds the `\\?\` prefix (`\\?\C:\Users\…`); it is taken off again,
+/// so paths are shown, stored and compared the way Windows writes them (spec 012, FR-005).
+pub fn canonical(path: &Path) -> io::Result<PathBuf> {
+    fs::canonicalize(path).map(without_verbatim_prefix)
+}
+
+/// Takes Windows' `\\?\` prefix off a path: `\\?\C:\x` becomes `C:\x` and
+/// `\\?\UNC\server\share` becomes `\\server\share`. Any other path is returned as it is,
+/// so this does nothing on Linux.
+pub fn without_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else {
+        return path;
+    };
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => PathBuf::from(rest),
+        _ => path,
+    }
 }
 
 use platform::home_dir;
 
 /// Where the operating system keeps a user's folders. Every platform
 /// difference in folder lookup lives here, so supporting another system means
-/// changing this module only. Today only the Linux/XDG behavior exists
-/// (ADR-0008).
+/// changing this module only: Linux (XDG) and Windows (ADR-0008, ADR-0020).
 mod platform {
     use crate::error::{AppError, Result};
     use std::env;
     use std::path::PathBuf;
 
-    /// The user's home folder, from `HOME`.
+    /// The default workspace folder as the person knows it, for messages.
+    #[cfg(not(windows))]
+    pub(super) const DEFAULT_ROOT_SHOWN: &str = "~/AI";
+    #[cfg(windows)]
+    pub(super) const DEFAULT_ROOT_SHOWN: &str = r"%USERPROFILE%\AI";
+
+    /// Besides `~/`, the other way to start a path at the home folder (`~\` on Windows).
+    #[cfg(not(windows))]
+    pub(super) const HOME_PREFIX_ALT: &str = "~/";
+    #[cfg(windows)]
+    pub(super) const HOME_PREFIX_ALT: &str = r"~\";
+
+    /// A command that creates `folder`, for the message when a chosen folder does not exist.
+    pub(super) fn mkdir_example(folder: &str) -> String {
+        if cfg!(windows) {
+            format!("mkdir \"{folder}\"")
+        } else {
+            format!("mkdir -p '{folder}'")
+        }
+    }
+
+    /// The user's home folder: `HOME` on Linux, `USERPROFILE` on Windows.
     pub(super) fn home_dir() -> Result<PathBuf> {
-        env::var_os("HOME")
+        let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+        env::var_os(variable)
             .map(PathBuf::from)
+            .filter(|dir| !dir.as_os_str().is_empty())
             .ok_or(AppError::MissingHome)
     }
 
-    /// The folder for per-user settings: `$XDG_CONFIG_HOME` when that is an
-    /// absolute path, else `~/.config`.
+    /// The folder for per-user settings. On Linux, `$XDG_CONFIG_HOME` when that is an
+    /// absolute path, else `~/.config`. On Windows, `%APPDATA%` (normally
+    /// `C:\Users\<name>\AppData\Roaming`), else `AppData\Roaming` in the home folder.
     pub(super) fn user_config_dir() -> Result<PathBuf> {
-        match env::var_os("XDG_CONFIG_HOME").map(PathBuf::from) {
+        let (variable, fallback): (&str, &[&str]) = if cfg!(windows) {
+            ("APPDATA", &["AppData", "Roaming"])
+        } else {
+            ("XDG_CONFIG_HOME", &[".config"])
+        };
+        match env::var_os(variable).map(PathBuf::from) {
             Some(dir) if dir.is_absolute() => Ok(dir),
-            _ => Ok(home_dir()?.join(".config")),
+            _ => Ok(fallback
+                .iter()
+                .fold(home_dir()?, |dir, part| dir.join(part))),
         }
     }
 }

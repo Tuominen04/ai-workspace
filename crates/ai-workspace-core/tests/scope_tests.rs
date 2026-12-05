@@ -79,7 +79,7 @@ fn the_whole_project_and_granted_paths_are_read_and_revoking_removes_them() {
         .grant(Some("sec"), &outside.join("notes").display().to_string())
         .expect("grant a folder");
 
-    let canonical = |p: PathBuf| fs::canonicalize(p).expect("exists");
+    let canonical = |p: PathBuf| ai_workspace_core::paths::canonical(&p).expect("exists");
     let after =
         build_context_snapshot(engine.paths(), Some(&project), Some("firewall")).expect("context");
     assert!(

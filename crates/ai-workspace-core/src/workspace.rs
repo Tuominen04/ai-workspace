@@ -905,7 +905,7 @@ pub fn grant_temporary_permission(
     if let Some(existing) = set
         .temporary_grants
         .iter_mut()
-        .find(|grant| grant.canonical_path == canonical_str)
+        .find(|grant| same_path(&grant.canonical_path, &canonical_str))
     {
         existing.status = PermissionStatus::Active;
         let existing_grant = existing.clone();
@@ -972,10 +972,9 @@ pub fn revoke_temporary_permission(
     let mut set = initialize_permission_session(paths, project)?;
     let lookup = normalize_permission_lookup_path(requested_path)?;
 
-    let maybe_index = set
-        .temporary_grants
-        .iter()
-        .position(|grant| grant.canonical_path == lookup || grant.display_path == requested_path);
+    let maybe_index = set.temporary_grants.iter().position(|grant| {
+        same_path(&grant.canonical_path, &lookup) || same_path(&grant.display_path, requested_path)
+    });
 
     let index =
         maybe_index.ok_or_else(|| AppError::PermissionGrantNotFound(requested_path.to_string()))?;
@@ -1091,7 +1090,9 @@ pub fn ensure_permission_access(
     let lookup = normalize_permission_lookup_path(requested_path)?;
 
     for grant in set.default_grants.iter().chain(set.temporary_grants.iter()) {
-        if grant.canonical_path == lookup || grant.display_path == requested_path {
+        if same_path(&grant.canonical_path, &lookup)
+            || same_path(&grant.display_path, requested_path)
+        {
             if grant.status == PermissionStatus::Unavailable {
                 return Err(AppError::Message(format!(
                     "permission exists but path is currently unavailable: {}",
@@ -1229,6 +1230,17 @@ fn default_grant(session_id: &str, path: &Path, now: &str, source: &str) -> Perm
 
 fn generate_id(prefix: &str) -> String {
     format!("{prefix}-{}", unix_timestamp())
+}
+
+/// Whether two stored paths name the same file or folder: exact on Linux, ignoring letter case
+/// on Windows, whose file system does (spec 012, FR-005). For a path that still exists, its
+/// canonical form already settles this; this also covers one that is gone.
+fn same_path(left: &str, right: &str) -> bool {
+    if cfg!(windows) {
+        left.eq_ignore_ascii_case(right)
+    } else {
+        left == right
+    }
 }
 
 fn normalize_permission_lookup_path(input: &str) -> Result<String> {

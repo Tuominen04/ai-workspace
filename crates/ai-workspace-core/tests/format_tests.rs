@@ -162,8 +162,21 @@ fn an_archived_1_0_project_restores() {
     assert_eq!(metadata.display_name, "Old Lab");
 }
 
+#[cfg(unix)]
 #[test]
 fn the_1_0_user_settings_file_is_read() {
     let root = read_user_root(&fixture().join("user-config-1.0.toml")).expect("readable");
     assert_eq!(root, Some(PathBuf::from("/home/me/AI")));
+}
+
+/// The per-user settings file belongs to one computer and is never copied between systems:
+/// on Windows, the 1.0 file's Linux path is not absolute, and saying so is the right answer.
+#[cfg(windows)]
+#[test]
+fn a_linux_path_in_the_user_settings_file_is_refused_on_windows() {
+    let error = read_user_root(&fixture().join("user-config-1.0.toml")).expect_err("not absolute");
+    assert!(
+        error.to_string().contains("must be an absolute path"),
+        "{error}"
+    );
 }
