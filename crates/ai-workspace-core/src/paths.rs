@@ -256,7 +256,7 @@ pub fn canonical(path: &Path) -> io::Result<PathBuf> {
 
 /// The workspace folder in the same canonical form as granted paths, so the default grants
 /// (Base and the project) and the Context Builder compare like with like: on Windows the long
-/// form of an 8.3 short name such as `C:\Users\KEILAU~1\…` from `%TEMP%`, and the true letter
+/// form of an 8.3 short name such as `C:\Users\ABCDEF~1\…` from `%TEMP%`, and the true letter
 /// case; on Linux with symbolic links resolved. A folder that does not exist yet (before
 /// `init`) keeps its missing part as written under its nearest existing parent, which is
 /// resolved. A relative path is left as it is, as is one whose parents cannot be resolved.
