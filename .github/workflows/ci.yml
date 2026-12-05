@@ -103,6 +103,27 @@ jobs:
       - name: Bindings are current
         run: git diff --exit-code -- desktop/src/lib/bindings
 
+  # The desktop app's Rust shell on Windows (spec 012, FR-010): it builds there, with the
+  # Windows icon and tauri.windows.conf.json, and its tests pass. The bindings are checked
+  # once, above.
+  desktop-shell-windows:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Lint
+        run: cargo clippy --locked -p ai-workspace-desktop --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked -p ai-workspace-desktop
+
   # The desktop app's interface: lint, types, unit tests and a production build.
   desktop-interface:
     needs: changes

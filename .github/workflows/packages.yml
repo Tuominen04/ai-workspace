@@ -1,17 +1,19 @@
 name: Packages
 
-# Builds the Linux packages (the desktop app, installed as the `ai-workspace` command;
-# ADR-0010, ADR-0017) and smoke-tests each one: the .rpm on Fedora, the .deb on Ubuntu
-# 24.04 and Debian 13, the AppImage extracted in a bare Debian. The release workflow calls
-# this for a tag; on its own it runs for pull requests that touch the packaging, so the
-# packages can be downloaded from the run and tried before a release. Read-only.
+# Builds the packages of the desktop app, installed as the `ai-workspace` command (ADR-0010,
+# ADR-0017, ADR-0020), and smoke-tests each one: the .rpm on Fedora, the .deb on Ubuntu 24.04
+# and Debian 13, the AppImage extracted in a bare Debian, and the Windows setup .exe installed
+# and uninstalled on a Windows runner. The release workflow calls this for a tag; on its own
+# it runs for pull requests that touch the packaging, so the packages can be downloaded from
+# the run and tried before a release. Read-only.
 
 on:
   workflow_call:
   workflow_dispatch:
   pull_request:
     paths:
-      - desktop/src-tauri/tauri.conf.json
+      - desktop/src-tauri/tauri*.conf.json
+      - desktop/src-tauri/icons/**
       - .github/workflows/packages.yml
       - .github/workflows/release.yml
 
@@ -22,7 +24,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build:
+  linux:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -149,7 +151,7 @@ jobs:
 
       # Tauri names the files after the product, a space included; rename them to what the
       # install guide tells people to look for.
-      - name: Collect and checksum
+      - name: Collect
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -157,7 +159,137 @@ jobs:
           cp target/release/bundle/rpm/*.rpm "dist-release/ai-workspace-$VERSION.x86_64.rpm"
           cp target/release/bundle/deb/*.deb "dist-release/ai-workspace_${VERSION}_amd64.deb"
           cp target/release/bundle/appimage/*.AppImage "dist-release/ai-workspace-$VERSION-x86_64.AppImage"
-          cd dist-release
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-linux
+          path: dist-release/
+          if-no-files-found: error
+
+  # The NSIS setup .exe (spec 012, ADR-0020): per user, without administrator rights, and
+  # without downloading WebView2. tauri.windows.conf.json is merged over tauri.conf.json here.
+  windows:
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version
+        id: version
+        shell: bash
+        run: echo "version=$(sed -nE 's/^version = "(.*)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+        with:
+          toolchain: stable
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Test
+        run: cargo test --locked --workspace
+
+      # The bundler fetches its NSIS tools while building; the installer it makes fetches
+      # nothing.
+      - name: Package
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run tauri build -- --ci -- --locked
+
+      # FR-011: a silent install for this user puts the app, its licences, a Start menu entry
+      # and an Apps entry in place; a silent uninstall takes them away again and leaves the
+      # person's workspace folder and settings file exactly as they were.
+      - name: Smoke test the setup .exe
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Fail($message) { Write-Output "::error::$message"; exit 1 }
+
+          $setup = @(Get-ChildItem 'target\release\bundle\nsis\*-setup.exe')
+          if ($setup.Count -ne 1) { Fail "expected one setup .exe, found $($setup.Count)" }
+
+          $workspace = Join-Path $env:USERPROFILE 'AI-Workspace\Config\workspace.toml'
+          $settings = Join-Path $env:APPDATA 'ai-workspace\config.toml'
+          foreach ($file in $workspace, $settings) {
+            New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
+            Set-Content -Path $file -Value '# left by the smoke test'
+          }
+          $before = (Get-FileHash $workspace, $settings).Hash
+
+          $run = Start-Process -FilePath $setup[0].FullName -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { Fail "the installer exited with $($run.ExitCode)" }
+
+          $dir = Join-Path $env:LOCALAPPDATA 'AI Workspace'
+          $exe = Join-Path $dir 'ai-workspace.exe'
+          $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\AI Workspace.lnk'
+          $apps = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          function AppsEntry {
+            Get-ChildItem $apps | Get-ItemProperty | Where-Object DisplayName -eq 'AI Workspace'
+          }
+          foreach ($file in $exe, (Join-Path $dir 'LICENSE-MIT'), (Join-Path $dir 'LICENSE-APACHE'), $shortcut) {
+            if (-not (Test-Path $file)) { Fail "the installer left no $file" }
+          }
+          $entry = AppsEntry
+          if (-not $entry) { Fail 'no AI Workspace under Settings > Apps for this user' }
+          if ($entry.DisplayVersion -ne $env:VERSION) {
+            Fail "Settings > Apps says version $($entry.DisplayVersion), expected $env:VERSION"
+          }
+
+          Get-Process ai-workspace -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Process -FilePath (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
+          # The NSIS uninstaller copies itself to a temporary folder and returns at once, so
+          # wait for its work to finish.
+          $deadline = (Get-Date).AddMinutes(2)
+          while (((Test-Path $exe) -or (AppsEntry)) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
+          foreach ($file in $exe, $shortcut) {
+            if (Test-Path $file) { Fail "uninstalling left $file" }
+          }
+          if (AppsEntry) { Fail 'uninstalling left AI Workspace under Settings > Apps' }
+          foreach ($file in $workspace, $settings) {
+            if (-not (Test-Path $file)) { Fail "uninstalling removed $file" }
+          }
+          if (Compare-Object $before (Get-FileHash $workspace, $settings).Hash) {
+            Fail 'uninstalling changed the workspace folder or the settings file'
+          }
+
+      - name: Collect
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir dist-release
+          cp target/release/bundle/nsis/*-setup.exe "dist-release/ai-workspace-$VERSION-x64-setup.exe"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-windows
+          path: dist-release/
+          if-no-files-found: error
+
+  # Every file of the release in one artifact, `packages`, with one SHA256SUMS for all of them.
+  checksums:
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist-release
+
+      - name: Checksum
+        working-directory: dist-release
+        run: |
+          [ "$(ls | wc -l)" -eq 4 ] || { echo "::error::expected 4 files, found: $(ls)"; exit 1; }
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
 

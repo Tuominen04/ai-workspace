@@ -10,6 +10,12 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Added
+
+- A Windows 11 installer, `ai-workspace-<version>-x64-setup.exe`: installs for the current
+  user without administrator rights, and uninstalling leaves your workspace and settings
+  (ADR-0020).
+
 ### Changed
 
 - The default workspace folder is `~/AI-Workspace` (on Windows `%USERPROFILE%\AI-Workspace`),
