@@ -750,3 +750,44 @@ app's name. Cloud models would also send a chat off the computer, which the app 
 Status
 
 Accepted
+
+---
+
+## ADR-0020
+
+Windows (spec `specs/012-windows/`). Decided with the maintainer, following ADR-0017's "Windows and
+macOS follow with their own decisions".
+
+1. **One Windows file per release.** An NSIS setup `ai-workspace-<version>-x64-setup.exe`, built
+   by Tauri's bundler from the same tag as the Linux files. It installs per user, without
+   administrator rights, and downloads nothing (WebView2 is not fetched; Windows 11 has it). No
+   MSI, Microsoft Store or winget for now.
+2. **Unsigned for now.** No code-signing certificate: SmartScreen warns on first run, and the
+   README explains it. `SHA256SUMS` and the signed build provenance cover the file as they cover
+   the Linux ones. Signing can come later with its own decision.
+3. **Supported: Windows 11 on x64.** The maintainer tests on Windows 11. Windows 10 (out of
+   Microsoft's support) and ARM64 are not supported.
+4. **Ollama for Windows only.** The runtime uses an Ollama that already answers (normally the
+   tray app), else starts `ollama serve` itself with `OLLAMA_NO_CLOUD=1` (ADR-0019), without a
+   console window, and stops it with every process it started. `runtime = "podman"` is not
+   supported on Windows, because Podman needs a virtual machine there: starting a session says
+   so. It is not a validation issue, since the same workspace is valid on Linux.
+5. **One app, one format.** The workspace format (ADR-0016) does not change. The only
+   differences are where the home and per-user settings folders are (`%USERPROFILE%`,
+   `%APPDATA%`), kept in the `platform` module of `paths.rs` (ADR-0008), and that paths are shown
+   without Windows' `\\?\` prefix.
+6. **Tested like Linux.** CI builds and tests the core, the CLI and the desktop app on Windows;
+   the release workflow smoke-tests the installer; the release tests (ADR-0018) are ported to
+   Windows and run on the maintainer's Windows 11 machine before each release.
+
+Reason
+
+Windows is where most desktop users are. A per-user installer without administrator rights
+matches how the Linux AppImage and packages leave the system alone. Skipping Podman keeps the
+app from managing a virtual machine, a hidden background service the project avoids. Ollama
+for Windows uses the graphics card by itself. Signing costs money and a secret in the release
+workflow, for a warning the documentation can explain.
+
+Status
+
+Accepted
