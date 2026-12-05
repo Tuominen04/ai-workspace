@@ -5,7 +5,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-const AI_ROOT_NAME: &str = "AI";
+const AI_ROOT_NAME: &str = "AI-Workspace";
 
 /// Environment variable that overrides every other way of choosing the
 /// workspace folder. Mostly useful for testing against a scratch folder.
@@ -21,7 +21,7 @@ pub enum RootSource {
     Environment,
     /// The `workspace_root` setting in the user's config file.
     UserConfig(PathBuf),
-    /// Neither was set, so `~/AI` is used.
+    /// Neither was set, so `~/AI-Workspace` is used.
     Default,
 }
 
@@ -61,7 +61,7 @@ impl WorkspacePaths {
 
     /// Resolves the workspace folder and reports where the choice came from:
     /// the `AI_WORKSPACE_HOME` variable, else the user config file's
-    /// `workspace_root`, else `~/AI`.
+    /// `workspace_root`, else `~/AI-Workspace`.
     pub fn detect_with_source() -> Result<(Self, RootSource)> {
         if let Some(explicit_root) = env_root_override() {
             return Ok((Self::from_root(explicit_root), RootSource::Environment));
@@ -70,7 +70,7 @@ impl WorkspacePaths {
     }
 
     /// Resolves the workspace folder as if `AI_WORKSPACE_HOME` were not set:
-    /// the user config file's `workspace_root`, else `~/AI`. For a front end
+    /// the user config file's `workspace_root`, else `~/AI-Workspace`. For a front end
     /// that has been asked to use the saved folder for the rest of its run.
     pub fn detect_saved_with_source() -> Result<(Self, RootSource)> {
         let config_file = user_config_file()?;
@@ -276,9 +276,9 @@ mod platform {
 
     /// The default workspace folder as the person knows it, for messages.
     #[cfg(not(windows))]
-    pub(super) const DEFAULT_ROOT_SHOWN: &str = "~/AI";
+    pub(super) const DEFAULT_ROOT_SHOWN: &str = "~/AI-Workspace";
     #[cfg(windows)]
-    pub(super) const DEFAULT_ROOT_SHOWN: &str = r"%USERPROFILE%\AI";
+    pub(super) const DEFAULT_ROOT_SHOWN: &str = r"%USERPROFILE%\AI-Workspace";
 
     /// Besides `~/`, the other way to start a path at the home folder (`~\` on Windows).
     #[cfg(not(windows))]

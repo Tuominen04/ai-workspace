@@ -51,14 +51,14 @@ pub struct SetRootReport {
 
 impl Engine {
     /// Resolves the workspace folder: `AI_WORKSPACE_HOME`, else the per-user
-    /// settings file, else `~/AI` (ADR-0007). Touches nothing on disk.
+    /// settings file, else `~/AI-Workspace` (ADR-0007). Touches nothing on disk.
     pub fn open() -> Result<Self> {
         let (paths, source) = WorkspacePaths::detect_with_source()?;
         Ok(Self::at(paths, source))
     }
 
     /// Like [`Engine::open`], but ignores `AI_WORKSPACE_HOME`: the saved
-    /// folder, else `~/AI`. The variable's priority is the rule (ADR-0007);
+    /// folder, else `~/AI-Workspace`. The variable's priority is the rule (ADR-0007);
     /// this is for a front end the person has explicitly asked to use the
     /// saved folder anyway (ADR-0011).
     pub fn open_saved() -> Result<Self> {

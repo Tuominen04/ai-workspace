@@ -280,7 +280,7 @@ function makeRunFolder(forVersion) {
 }
 
 /** The app's per-user settings, pointing at `folder`, which need not exist yet: the app then
- * starts with "no workspace", and never falls back to ~/AI. */
+ * starts with "no workspace", and never falls back to ~/AI-Workspace. */
 function setWorkspace(folders, folder) {
   writeFileSync(join(folders.config, "ai-workspace", "config.toml"), `workspace_root = ${JSON.stringify(folder)}\n`);
 }

@@ -37,7 +37,7 @@ On Windows, the app behaves as on Linux: same workspace format, same views, same
 
 **Acceptance Scenarios**:
 
-1. **Given** no `AI_WORKSPACE_HOME` and no saved folder, **When** the app starts, **Then** it proposes `%USERPROFILE%\AI` (for example `C:\Users\Anna\AI`) as the workspace folder, as `~/AI` on Linux.
+1. **Given** no `AI_WORKSPACE_HOME` and no saved folder, **When** the app starts, **Then** it proposes `%USERPROFILE%\AI-Workspace` (for example `C:\Users\Anna\AI-Workspace`) as the workspace folder, as `~/AI-Workspace` on Linux.
 2. **Given** a workspace folder is chosen in the app, **When** it is saved, **Then** it goes to `%APPDATA%\ai-workspace\config.toml`, the Windows counterpart of `~/.config/ai-workspace/config.toml`, with the same contents.
 3. **Given** a workspace written on Linux (for example copied over, or the 1.0 fixture), **When** it is opened on Windows, **Then** it reads and validates the same: the format (`docs/workspace-format.md`) does not change. Notes with Windows line endings (CRLF) are read like the others.
 4. **Given** a folder is granted on **Permissions**, **When** the grant is shown, logged or compared, **Then** the path appears as Windows shows it (`C:\Users\Anna\Documents\notes`), never with the `\\?\` prefix Windows' path functions add. A grant of the same folder spelled with different letter case is the same grant.
@@ -100,7 +100,7 @@ The maintainer runs `npm run app-tests` on the Windows 11 machine before a relea
 - **FR-001**: Each release MUST contain, besides the three Linux files, an NSIS setup `ai-workspace-<version>-x64-setup.exe`, built from the same tag by the release workflow.
 - **FR-002**: The installer MUST install per user, without administrator rights, add **AI Workspace** to the Start menu and to Settings → Apps, and not download anything during installation (WebView2 is not fetched).
 - **FR-003**: Uninstalling MUST leave the workspace folder and `%APPDATA%\ai-workspace\config.toml` untouched.
-- **FR-004**: On Windows the core MUST use `%USERPROFILE%` for the home folder (default workspace `%USERPROFILE%\AI`) and `%APPDATA%` for the per-user settings folder. `AI_WORKSPACE_HOME` decides first, as on Linux. These lookups stay in the `platform` module of `paths.rs`.
+- **FR-004**: On Windows the core MUST use `%USERPROFILE%` for the home folder (default workspace `%USERPROFILE%\AI-Workspace`) and `%APPDATA%` for the per-user settings folder. `AI_WORKSPACE_HOME` decides first, as on Linux. These lookups stay in the `platform` module of `paths.rs`.
 - **FR-005**: Paths the core returns, shows, stores in `permissions.toml` or writes to `Logs/permissions-events.log` MUST NOT carry the `\\?\` prefix. Grants MUST stay idempotent by canonical path, which on Windows ignores letter case.
 - **FR-006**: The workspace format MUST NOT change; the 1.0 fixture MUST read and validate on Windows (`format_tests.rs` runs there in CI).
 - **FR-007**: On Windows the runtime MUST use an Ollama that already answers, else start `ollama serve` with `OLLAMA_NO_CLOUD=1` and without a console window, and stop it and every process it started when the session ends or the app closes.
@@ -116,7 +116,7 @@ The maintainer runs `npm run app-tests` on the Windows 11 machine before a relea
 ### Key Entities
 
 - **Setup `.exe`**: the NSIS installer; per user; unsigned.
-- **Windows folders**: `%USERPROFILE%\AI` (default workspace), `%APPDATA%\ai-workspace\config.toml` (per-user settings), the app's WebView2 data (theme choice) under `%LOCALAPPDATA%\io.github.tuominen04.AIWorkspace`.
+- **Windows folders**: `%USERPROFILE%\AI-Workspace` (default workspace), `%APPDATA%\ai-workspace\config.toml` (per-user settings), the app's WebView2 data (theme choice) under `%LOCALAPPDATA%\io.github.tuominen04.AIWorkspace`.
 
 ## Success Criteria *(mandatory)*
 

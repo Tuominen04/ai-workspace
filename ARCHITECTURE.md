@@ -252,7 +252,7 @@ Cleanup
 ## Filesystem Layout
 
 ```txt
-~/AI/
+~/AI-Workspace/
 
 Base/
 

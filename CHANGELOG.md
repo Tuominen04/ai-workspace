@@ -10,6 +10,12 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Changed
+
+- The default workspace folder is `~/AI-Workspace` (on Windows `%USERPROFILE%\AI-Workspace`),
+  not `~/AI` (ADR-0021). A folder you chose yourself, or `AI_WORKSPACE_HOME`, is used as
+  before.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

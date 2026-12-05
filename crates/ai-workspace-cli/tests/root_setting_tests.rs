@@ -132,7 +132,7 @@ fn without_any_setting_the_default_folder_is_used() {
     let status = stdout_of(sandbox.command().arg("status"));
     assert_eq!(
         root_line(&status),
-        sandbox.home.join("AI").display().to_string()
+        sandbox.home.join("AI-Workspace").display().to_string()
     );
     assert!(status.contains("Root chosen by: default location"));
 }

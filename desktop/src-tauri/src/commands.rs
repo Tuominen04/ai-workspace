@@ -331,7 +331,7 @@ fn close_session_in(open: &OpenSession, project: &str) -> Outcome<Option<Session
     }
 }
 
-/// **Switch now**: from here until the app restarts, use the saved folder (else `~/AI`) even
+/// **Switch now**: from here until the app restarts, use the saved folder (else `~/AI-Workspace`) even
 /// though `AI_WORKSPACE_HOME` is set. An open chat session belongs to the old folder, so it is
 /// ended first.
 /// While `AI_WORKSPACE_HOME` decides the folder and the person has not switched yet: that folder

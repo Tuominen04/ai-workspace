@@ -107,7 +107,7 @@ export function ConfigPanel({ onChanged }: Props) {
 
 /**
  * While AI_WORKSPACE_HOME decides the folder, Switch now is offered straight away: it uses the
- * saved folder (else ~/AI) until the app restarts.
+ * saved folder (else ~/AI-Workspace) until the app restarts.
  */
 function SwitchNow({ onSwitched }: { onSwitched: (change: WorkspaceChange) => void }) {
   const [offer, reload] = useLoad(() => engine.workspace.switchOffer(), "switch offer");

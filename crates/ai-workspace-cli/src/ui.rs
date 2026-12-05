@@ -102,7 +102,7 @@ pub fn render_session_summary(summary: &SessionSummary<'_>) {
             outln!("  - {}", file.display());
         }
     }
-    outln!("AI access policy: read-only base scope (~/AI/Base)");
+    outln!("AI access policy: read-only base scope (~/AI-Workspace/Base)");
 
     if !context.base_files.is_empty() {
         outln!("Base context:");

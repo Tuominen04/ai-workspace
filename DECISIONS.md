@@ -791,3 +791,30 @@ workflow, for a warning the documentation can explain.
 Status
 
 Accepted
+
+---
+
+## ADR-0021
+
+The default workspace folder is `~/AI-Workspace`. Decided with the maintainer.
+
+1. **New default.** With no `AI_WORKSPACE_HOME` and no saved folder, the workspace is
+   `~/AI-Workspace` (on Windows `%USERPROFILE%\AI-Workspace`, ADR-0020) instead of `~/AI`
+   (ADR-0007). The order of the choices does not change: the variable, then the saved folder,
+   then the default.
+2. **No fallback and no migration.** The app does not look in `~/AI`, offer to move it or save
+   it as the chosen folder. Nobody has installed the app yet, so nobody has a workspace there
+   by default.
+3. **An exception to the frozen format.** `docs/workspace-format.md` freezes the layout for 1.x
+   and named `~/AI` as the default (ADR-0016). The default is where the app looks, not part of
+   any file it writes, and with no installed users the change breaks nothing; the format of
+   every file stays as it is, and the 1.0 fixture reads unchanged.
+
+Reason
+
+`~/AI` is a short, generic name that may already be in use in a home folder for something
+else; `AI-Workspace` says what the folder is and matches the app's name.
+
+Status
+
+Accepted
