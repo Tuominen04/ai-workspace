@@ -64,7 +64,10 @@ impl WorkspacePaths {
     /// `workspace_root`, else `~/AI-Workspace`.
     pub fn detect_with_source() -> Result<(Self, RootSource)> {
         if let Some(explicit_root) = env_root_override() {
-            return Ok((Self::from_root(explicit_root), RootSource::Environment));
+            return Ok((
+                Self::from_root(resolved_root(explicit_root)),
+                RootSource::Environment,
+            ));
         }
         Self::detect_saved_with_source()
     }
@@ -75,11 +78,14 @@ impl WorkspacePaths {
     pub fn detect_saved_with_source() -> Result<(Self, RootSource)> {
         let config_file = user_config_file()?;
         if let Some(root) = read_user_root(&config_file)? {
-            return Ok((Self::from_root(root), RootSource::UserConfig(config_file)));
+            return Ok((
+                Self::from_root(resolved_root(root)),
+                RootSource::UserConfig(config_file),
+            ));
         }
 
         Ok((
-            Self::from_root(home_dir()?.join(AI_ROOT_NAME)),
+            Self::from_root(resolved_root(home_dir()?.join(AI_ROOT_NAME))),
             RootSource::Default,
         ))
     }
@@ -246,6 +252,35 @@ pub fn canonical_local_existing_path(input: &str) -> Result<PathBuf> {
 /// so paths are shown, stored and compared the way Windows writes them (spec 012, FR-005).
 pub fn canonical(path: &Path) -> io::Result<PathBuf> {
     fs::canonicalize(path).map(without_verbatim_prefix)
+}
+
+/// The workspace folder in the same canonical form as granted paths, so the default grants
+/// (Base and the project) and the Context Builder compare like with like: on Windows the long
+/// form of an 8.3 short name such as `C:\Users\ABCDEF~1\…` from `%TEMP%`, and the true letter
+/// case; on Linux with symbolic links resolved. A folder that does not exist yet (before
+/// `init`) keeps its missing part as written under its nearest existing parent, which is
+/// resolved. A relative path is left as it is, as is one whose parents cannot be resolved.
+pub fn resolved_root(root: PathBuf) -> PathBuf {
+    if !root.is_absolute() {
+        return root;
+    }
+    let mut missing = Vec::new();
+    let mut existing = root.as_path();
+    loop {
+        if let Ok(found) = canonical(existing) {
+            return missing
+                .iter()
+                .rev()
+                .fold(found, |path, part| path.join(part));
+        }
+        match (existing.parent(), existing.file_name()) {
+            (Some(parent), Some(name)) => {
+                missing.push(name.to_owned());
+                existing = parent;
+            }
+            _ => return root,
+        }
+    }
 }
 
 /// Takes Windows' `\\?\` prefix off a path: `\\?\C:\x` becomes `C:\x` and

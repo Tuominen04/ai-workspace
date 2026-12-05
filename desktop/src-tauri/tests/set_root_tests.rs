@@ -3,7 +3,7 @@
 //! so the test runs the same on each). Those are process-wide, so this lives in its own test binary (its own
 //! process) and is the only test in it.
 
-use ai_workspace_core::paths::{canonical, read_user_root};
+use ai_workspace_core::paths::{canonical, read_user_root, resolved_root};
 use aiw_desktop::commands::{self, OpenSession, RootChoice};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -66,7 +66,7 @@ fn saving_a_folder_writes_the_settings_and_reports_an_override() {
         .expect("the variable decides, so Switch now is offered");
     assert_eq!(
         offer.variable_root,
-        base.join("elsewhere").display().to_string()
+        resolved_root(base.join("elsewhere")).display().to_string()
     );
     assert_eq!(offer.saved_root, canonical.display().to_string());
     assert!(
