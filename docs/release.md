@@ -1,14 +1,16 @@
 # Releases
 
-A release of AI Workspace is three Linux files of the desktop app (`docs/desktop.md`),
-installed as the `ai-workspace` command (ADR-0010, ADR-0017), attached to a GitHub release
-together with a `SHA256SUMS` file and their signed build provenance:
+A release of AI Workspace is four files of the desktop app (`docs/desktop.md`): three for
+Linux, installed as the `ai-workspace` command (ADR-0010, ADR-0017), and a setup `.exe` for
+Windows (ADR-0020). They are attached to a GitHub release together with a `SHA256SUMS` file
+and their signed build provenance:
 
 | File | For |
 |---|---|
 | `ai-workspace-<version>.x86_64.rpm` | Fedora |
 | `ai-workspace_<version>_amd64.deb` | Ubuntu 24.04+, Debian 13+, Linux Mint 22+ |
 | `ai-workspace-<version>-x86_64.AppImage` | Other x86_64 distributions with glibc 2.39+ and FUSE 2 |
+| `ai-workspace-<version>-x64-setup.exe` | Windows 11 x64, installed for the current user (unsigned) |
 
 The command-line front end is not released; it is run from source. The files are built by
 `.github/workflows/release.yml`, which calls `.github/workflows/packages.yml`; nobody builds
@@ -76,7 +78,7 @@ GitHub's copy.
    ```
 
 3. Wait for the **Release** workflow (`gh run watch`). It ends with a **draft**
-   release holding the three packages, `SHA256SUMS` and the provenance.
+   release holding the four packages, `SHA256SUMS` and the provenance.
 4. Read the draft. Download the packages from it and try them if you want to.
 5. Write the release notes in the draft (a summary with download and install steps; the
    version's section of `CHANGELOG.md` is a starting point), then publish it:
@@ -112,14 +114,18 @@ Three jobs:
 
 - **checks** (read-only access): the release does not exist yet, the tag is on
   `main` and equals the version.
-- **build** (read-only access, `packages.yml`): runs
+- **build** (read-only access, `packages.yml`): on Linux and on Windows, runs
   `cargo test --locked --workspace` (the core, the command line and the
-  desktop shell), builds the three packages with `npm ci && npm run tauri build`
-  in `desktop/`, checks the `.rpm` in a Fedora container, the `.deb` in Ubuntu
+  desktop shell) and builds the packages with `npm ci && npm run tauri build`
+  in `desktop/`. It checks the `.rpm` in a Fedora container, the `.deb` in Ubuntu
   24.04 and Debian 13 containers and the extracted AppImage in a Debian
-  container, then writes `SHA256SUMS`. The same workflow runs on pull requests
-  that change the packaging, so the files can be downloaded from that run and
-  tried before a release.
+  container; on the Windows runner it installs the setup `.exe` silently for the
+  runner's user, checks the app, its licences, the Start menu entry and the
+  Settings → Apps entry, uninstalls it silently and checks that a workspace folder
+  and settings file are left as they were. A last job writes one `SHA256SUMS` for
+  all four files. The same workflow runs on pull requests that change the
+  packaging, so the files can be downloaded from that run and tried before a
+  release.
 - **draft** (write access): takes the finished files, attests their build
   provenance and creates the draft release. It checks out no code and runs no
   project code.
@@ -141,8 +147,14 @@ dpkg-deb -I ../target/release/bundle/deb/*.deb                # name, version, d
 The AppImage step needs FUSE, or `APPIMAGE_EXTRACT_AND_RUN=1` in the environment as the
 workflow sets it.
 
+On Windows (with the Visual Studio Build Tools, Rust and Node), the same `npm ci` and
+`npm run tauri build` in `desktop/` write the installer to
+`target\release\bundle\nsis\`.
+
 The package is described by the `bundle` section of
-`desktop/src-tauri/tauri.conf.json`. Its name `ai-workspace` comes from
+`desktop/src-tauri/tauri.conf.json`; on Windows, Tauri merges
+`desktop/src-tauri/tauri.windows.conf.json` over it (the NSIS target, installing for the
+current user, not downloading WebView2, the `.ico` icon and the licence files). Its name `ai-workspace` comes from
 `productName` ("AI Workspace") and the installed binary's from `mainBinaryName`;
 Tauri names the files after the product, and the workflow renames them to the names in
 the table above. The version comes from the workspace.
