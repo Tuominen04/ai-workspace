@@ -85,7 +85,10 @@ The app finds the workspace as follows: `AI_WORKSPACE_HOME`, else `workspace_roo
 
 Releases ship it as the `ai-workspace` package; see the [README](../README.md#install).
 It installs `/usr/bin/ai-workspace`, an **AI Workspace** entry in the applications menu,
-an icon and the two license texts. `dnf` pulls in WebKitGTK and GTK.
+an icon and the two license texts. `dnf` pulls in WebKitGTK and GTK. On Windows the setup
+`.exe` installs `ai-workspace.exe` and the license texts in `%LOCALAPPDATA%\AI Workspace`, a
+Start menu entry and an entry under Settings → Apps; the window uses WebView2, part of
+Windows 11 (ADR-0020).
 
 ## Running it from source
 
@@ -93,6 +96,14 @@ Once, on Fedora:
 
 ```bash
 sudo dnf install webkit2gtk4.1-devel librsvg2-devel libappindicator-gtk3-devel nodejs
+```
+
+On Windows 11: the Visual Studio Build Tools with the C++ workload, Rust (rustup) and
+Node.js, for example:
+
+```powershell
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install Rustlang.Rustup OpenJS.NodeJS.LTS
 ```
 
 Then, from `desktop/`:
