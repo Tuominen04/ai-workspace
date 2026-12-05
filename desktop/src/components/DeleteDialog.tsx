@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 
-import { engine, type ProjectDeleted } from "../lib/engine";
+import { engine, type Platform, type ProjectDeleted } from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
+import { trashWords } from "../lib/system";
 import { Failure } from "./Failure";
 
 type Props = {
   name: string;
   /** Whether it is an archived project. */
   archived: boolean;
+  /** Names the Trash, or the Recycle Bin on Windows. */
+  platform: Platform;
   onDeleted: (deleted: ProjectDeleted) => void;
   onCancel: () => void;
 };
@@ -16,7 +19,8 @@ type Props = {
  * Deleting a project (ADR-0015): first a confirmation, then the folder moves to the desktop
  * Trash. Only if the Trash cannot take it does a second warning offer to erase it for good.
  */
-export function DeleteDialog({ name, archived, onDeleted, onCancel }: Props) {
+export function DeleteDialog({ name, archived, platform, onDeleted, onCancel }: Props) {
+  const trash = trashWords(platform);
   // "trash": the first confirmation; "erase": the Trash refused, offer erasing.
   const [step, setStep] = useState<"trash" | "erase">("trash");
   const [reason, setReason] = useState("");
@@ -61,12 +65,12 @@ export function DeleteDialog({ name, archived, onDeleted, onCancel }: Props) {
           <>
             <h2 id="delete-title">Delete {name}?</h2>
             <p>
-              The project folder, with all its files and past sessions, moves to the Trash. You can
-              restore it from the Files app&apos;s Trash.
+              The project folder, with all its files and past sessions, moves to the {trash.name}.{" "}
+              {trash.restore} if you need it back.
             </p>
             <div className="row">
               <button type="button" className="danger" onClick={() => void remove(false)} disabled={busy}>
-                {busy ? "Moving…" : "Move to Trash"}
+                {busy ? "Moving…" : `Move to ${trash.name}`}
               </button>
               <button type="button" className="quiet" ref={cancel} onClick={onCancel} disabled={busy}>
                 Cancel

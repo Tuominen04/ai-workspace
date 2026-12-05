@@ -118,8 +118,9 @@ impl fmt::Display for AppError {
             Self::AlreadyExists(path) => write!(f, "Already exists: {}", path.display()),
             Self::TrashUnavailable { path, reason } => write!(
                 f,
-                "cannot move {} to the Trash: {reason}; nothing was deleted",
-                path.display()
+                "cannot move {} to the {}: {reason}; nothing was deleted",
+                path.display(),
+                crate::paths::TRASH_NAME
             ),
             Self::ValidationGateBlocked { operation, .. } => write!(
                 f,
