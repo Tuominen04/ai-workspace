@@ -122,7 +122,7 @@ jobs:
         run: cargo clippy --locked -p ai-workspace-desktop --all-targets -- -D warnings
 
       - name: Tests
-        run: cargo test --locked -p ai-workspace-desktop
+        run: cargo test --locked --no-fail-fast -p ai-workspace-desktop
 
   # The desktop app's interface: lint, types, unit tests and a production build.
   desktop-interface:

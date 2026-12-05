@@ -1,7 +1,9 @@
 //! Saving the workspace folder writes the per-user settings file, found through `HOME` and
-//! `XDG_CONFIG_HOME`. Those are process-wide, so this lives in its own test binary (its own
+//! `XDG_CONFIG_HOME` on Linux and `USERPROFILE` and `APPDATA` on Windows (both pairs are set,
+//! so the test runs the same on each). Those are process-wide, so this lives in its own test binary (its own
 //! process) and is the only test in it.
 
+use ai_workspace_core::paths::{canonical, read_user_root};
 use aiw_desktop::commands::{self, OpenSession, RootChoice};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -23,6 +25,8 @@ fn saving_a_folder_writes_the_settings_and_reports_an_override() {
     unsafe {
         std::env::set_var("HOME", &home);
         std::env::set_var("XDG_CONFIG_HOME", &xdg);
+        std::env::set_var("USERPROFILE", &home);
+        std::env::set_var("APPDATA", &xdg);
         std::env::remove_var("AI_WORKSPACE_HOME");
     }
 
@@ -30,13 +34,16 @@ fn saving_a_folder_writes_the_settings_and_reports_an_override() {
     let choice = RootChoice::default();
     let saved =
         commands::set_root(&choice, &open, &chosen.display().to_string()).expect("save works");
-    let canonical = std::fs::canonicalize(&chosen).expect("chosen folder exists");
+    // The core's `canonical`: on Windows, without the `\\?\` prefix the app never shows.
+    let canonical = canonical(&chosen).expect("chosen folder exists");
     assert_eq!(saved.root, canonical.display().to_string());
     assert!(saved.env_override.is_none());
     assert!(saved.session_closed.is_none());
-    let settings = std::fs::read_to_string(xdg.join("ai-workspace").join("config.toml"))
-        .expect("the settings file is written");
-    assert!(settings.contains(&canonical.display().to_string()));
+    let settings = xdg.join("ai-workspace").join("config.toml");
+    assert_eq!(
+        read_user_root(&settings).expect("the settings file is written"),
+        Some(canonical.clone())
+    );
 
     let missing = commands::set_root(&choice, &open, &base.join("nope").display().to_string())
         .expect_err("a missing folder is refused");

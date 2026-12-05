@@ -7,6 +7,7 @@ use ai_workspace_core::Engine;
 use ai_workspace_core::paths::{RootSource, WorkspacePaths};
 use aiw_desktop::commands::{self, OpenSession};
 use aiw_desktop::dto::{Fix, FixAction, Severity};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn test_engine(name: &str) -> Engine {
@@ -247,7 +248,7 @@ fn archive_and_restore_move_a_project_and_status_lists_it() {
     let open = OpenSession::default();
 
     let moved = commands::archive(&engine, &open, "router").expect("archive should succeed");
-    assert!(moved.path.ends_with("Archive/router"));
+    assert!(Path::new(&moved.path).ends_with(Path::new("Archive").join("router")));
     assert!(moved.session_closed.is_none(), "no session was open");
     let status = commands::status(&engine).expect("status should succeed");
     assert!(status.projects.is_empty());
