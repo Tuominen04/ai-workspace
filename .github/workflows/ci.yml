@@ -68,8 +68,9 @@ jobs:
         run: cargo clippy --locked --workspace --exclude ai-workspace-desktop --all-targets -- -D warnings
 
       # As on Linux; the tests that run the binary also set USERPROFILE and APPDATA.
+      # --no-fail-fast reports every failing test binary, not only the first.
       - name: Test
-        run: cargo test --locked --workspace --exclude ai-workspace-desktop
+        run: cargo test --locked --no-fail-fast --workspace --exclude ai-workspace-desktop
 
   # The desktop app's Rust shell (ADR-0009).
   desktop-shell:
