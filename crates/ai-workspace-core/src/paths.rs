@@ -276,9 +276,9 @@ mod platform {
 
     /// The default workspace folder as the person knows it, for messages.
     #[cfg(not(windows))]
-    pub(super) const DEFAULT_ROOT_SHOWN: &str = "~/AI-Workspace";
+    pub(super) const DEFAULT_ROOT_SHOWN: &str = "~/AI";
     #[cfg(windows)]
-    pub(super) const DEFAULT_ROOT_SHOWN: &str = r"%USERPROFILE%\AI-Workspace";
+    pub(super) const DEFAULT_ROOT_SHOWN: &str = r"%USERPROFILE%\AI";
 
     /// Besides `~/`, the other way to start a path at the home folder (`~\` on Windows).
     #[cfg(not(windows))]
