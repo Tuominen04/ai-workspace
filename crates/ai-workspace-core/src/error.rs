@@ -81,6 +81,9 @@ pub enum AppError {
     },
     /// Nothing answers on Ollama's port any more (it was stopped during the session).
     RuntimeNotAnswering,
+    /// `runtime = "podman"` on a system where the app does not run Ollama in Podman: Windows,
+    /// where Podman needs a virtual machine (ADR-0020).
+    PodmanNotSupported,
 }
 
 impl fmt::Display for AppError {
@@ -134,6 +137,9 @@ impl fmt::Display for AppError {
             }
             Self::MissingProjectContext => f.write_str(
                 "this needs a project; name one, or keep only one project in the workspace",
+            ),
+            Self::PodmanNotSupported => f.write_str(
+                "Ollama in Podman (runtime = \"podman\" in Config/workspace.toml) is not supported on Windows; set runtime = \"ollama\" there to use Ollama for Windows",
             ),
             Self::RuntimeNotAnswering => f.write_str(
                 "Ollama stopped answering on 127.0.0.1:11434 (it may have been stopped); end the session and start it again, which starts Ollama when needed",

@@ -57,6 +57,7 @@ impl From<AppError> for CommandError {
             AppError::RuntimeRequestFailed(_) => "RuntimeRequestFailed",
             AppError::ModelNotInstalled { .. } => "ModelNotInstalled",
             AppError::RuntimeNotAnswering => "RuntimeNotAnswering",
+            AppError::PodmanNotSupported => "PodmanNotSupported",
             AppError::InvalidWorkspaceRoot { .. } => "InvalidWorkspaceRoot",
         };
         Self {

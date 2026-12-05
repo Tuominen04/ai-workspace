@@ -163,6 +163,10 @@ pub struct RuntimeStatus {
 
 pub struct RuntimeManager {
     ollama: Option<Child>,
+    /// On Windows, the job object holding the Ollama this manager started: closing it stops
+    /// `ollama serve` and every model runner it started (spec 012, FR-007).
+    #[cfg(windows)]
+    ollama_job: Option<windows_job::Job>,
     /// Set when this manager started the Podman container, so it stops it again.
     container_started: bool,
 }
@@ -245,6 +249,8 @@ impl RuntimeManager {
     pub fn new() -> Self {
         Self {
             ollama: None,
+            #[cfg(windows)]
+            ollama_job: None,
             container_started: false,
         }
     }
@@ -258,6 +264,8 @@ impl RuntimeManager {
     ) -> Result<RuntimeStatus> {
         match runtime {
             Runtime::Ollama => self.ensure_ollama(),
+            // Podman needs a virtual machine on Windows; the app does not manage one (ADR-0020).
+            Runtime::Podman if cfg!(windows) => Err(AppError::PodmanNotSupported),
             Runtime::Podman => self.ensure_podman(podman),
         }
     }
@@ -340,6 +348,12 @@ impl RuntimeManager {
             .spawn()
         {
             Ok(child) => {
+                // If the job cannot be made, Ollama still runs and is stopped as on Linux;
+                // only its model runners might outlive it.
+                #[cfg(windows)]
+                {
+                    self.ollama_job = windows_job::Job::holding(&child).ok();
+                }
                 self.ollama = Some(child);
                 Ok(RuntimeStatus {
                     running: wait_for_ollama_ready(OLLAMA_READY_TIMEOUT),
@@ -350,8 +364,12 @@ impl RuntimeManager {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(RuntimeStatus {
                 running: false,
                 started_here: false,
-                detail: "Ollama is not installed; session continues without a local runtime"
-                    .to_string(),
+                detail: if cfg!(windows) {
+                    "Ollama is not installed (get Ollama for Windows from ollama.com); session continues without a local runtime"
+                } else {
+                    "Ollama is not installed; session continues without a local runtime"
+                }
+                .to_string(),
             }),
             Err(error) => Err(error.into()),
         }
@@ -472,6 +490,9 @@ impl RuntimeManager {
 
 impl Drop for RuntimeManager {
     fn drop(&mut self) {
+        // The job first: it stops Ollama's model runners along with `ollama serve`.
+        #[cfg(windows)]
+        drop(self.ollama_job.take());
         if let Some(mut child) = self.ollama.take() {
             let _ = child.kill();
             let _ = child.wait();
@@ -538,6 +559,15 @@ fn runtime_error(error: ureq::Error) -> AppError {
 pub fn child_command(program: &str) -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(program);
+    // On Windows, a console program started from the desktop app would open a console window
+    // of its own; CREATE_NO_WINDOW keeps it hidden (spec 012, FR-007). Windows passes a child
+    // only the handles marked inheritable, which std limits to the standard streams (FR-009).
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -655,5 +685,60 @@ fn wait_for_ollama_ready(timeout: Duration) -> bool {
             return false;
         }
         thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// A Windows job object that ends every process in it when it is closed (spec 012, FR-007).
+#[cfg(windows)]
+pub mod windows_job {
+    use std::os::windows::io::AsRawHandle;
+    use std::process::Child;
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    pub struct Job(HANDLE);
+
+    impl Job {
+        /// A new job holding `child`; processes `child` starts later join it too.
+        pub fn holding(child: &Child) -> std::io::Result<Self> {
+            // SAFETY: plain Win32 calls on a handle this function owns (closed by Drop, also
+            // on the error paths below) and on the child's own process handle.
+            unsafe {
+                let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if handle.is_null() {
+                    return Err(std::io::Error::last_os_error());
+                }
+                let job = Job(handle);
+                let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                if SetInformationJobObject(
+                    job.0,
+                    JobObjectExtendedLimitInformation,
+                    (&raw const limits).cast(),
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                ) == 0
+                {
+                    return Err(std::io::Error::last_os_error());
+                }
+                if AssignProcessToJobObject(job.0, child.as_raw_handle() as HANDLE) == 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(job)
+            }
+        }
+    }
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            // SAFETY: the handle came from CreateJobObjectW and is closed once, here. With
+            // KILL_ON_JOB_CLOSE, closing the last handle ends every process in the job.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
     }
 }
