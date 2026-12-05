@@ -64,7 +64,9 @@ GitHub's copy.
    bump pull request, and no issue labelled `bug` may be open.
 1. Set the new `version` under `[workspace.package]` in the root `Cargo.toml`,
    run `cargo build` so `Cargo.lock`
-   follows, and merge that to `main`.
+   follows, rename `## [Unreleased]` in `CHANGELOG.md` to `## [<version>] - <date>` (add an
+   empty `## [Unreleased]` above it and update the links at the bottom), and merge that to
+   `main`.
 2. Tag the merged commit and push the tag:
 
    ```bash
@@ -76,7 +78,8 @@ GitHub's copy.
 3. Wait for the **Release** workflow (`gh run watch`). It ends with a **draft**
    release holding the three packages, `SHA256SUMS` and the provenance.
 4. Read the draft. Download the packages from it and try them if you want to.
-5. Publish it:
+5. Write the release notes in the draft (a summary with download and install steps; the
+   version's section of `CHANGELOG.md` is a starting point), then publish it:
 
    ```bash
    gh release edit v<version> --draft=false
