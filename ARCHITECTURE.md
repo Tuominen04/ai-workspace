@@ -57,7 +57,7 @@ The layers below are split across two crates in one Cargo workspace (ADR-0008):
 crates/ai-workspace-core     Layers 2–6 (library ai_workspace_core)
     engine.rs                Workspace Core: Engine, one method per workspace operation
     session.rs               Workspace Core: Session, one interactive project session
-    paths.rs, config.rs      Configuration and filesystem layout (platform lookups in paths.rs)
+    paths.rs, config.rs      Configuration and filesystem layout (Linux and Windows folder lookups in paths.rs)
     workspace.rs             Project Manager, validation, permission sessions
     context.rs               Context Builder
     search.rs                Search Engine
