@@ -301,6 +301,9 @@ pub fn without_verbatim_prefix(path: PathBuf) -> PathBuf {
 
 use platform::home_dir;
 
+/// Where deleted projects go, as the system names it: "Trash", or "Recycle Bin" on Windows.
+pub const TRASH_NAME: &str = platform::TRASH_NAME;
+
 /// Where the operating system keeps a user's folders. Every platform
 /// difference in folder lookup lives here, so supporting another system means
 /// changing this module only: Linux (XDG) and Windows (ADR-0008, ADR-0020).
@@ -308,6 +311,13 @@ mod platform {
     use crate::error::{AppError, Result};
     use std::env;
     use std::path::PathBuf;
+
+    /// Where deleted files go, as the system names it: the desktop Trash, or Windows'
+    /// Recycle Bin (spec 012).
+    #[cfg(not(windows))]
+    pub(super) const TRASH_NAME: &str = "Trash";
+    #[cfg(windows)]
+    pub(super) const TRASH_NAME: &str = "Recycle Bin";
 
     /// The default workspace folder as the person knows it, for messages.
     #[cfg(not(windows))]
