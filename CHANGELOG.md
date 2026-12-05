@@ -25,7 +25,7 @@ bump pull request renames that section to the new version (see `docs/release.md`
 ### Fixed
 
 - The workspace folder is shown and used in its canonical form: on Windows the long form of a
-  short name such as `C:\Users\KEILAU~1\…` (from `%TEMP%`), on Linux with symbolic links
+  short name such as `C:\Users\ABCDEF~1\…` (from `%TEMP%`), on Linux with symbolic links
   resolved. A grant inside the workspace no longer adds its files to the chat context twice.
 
 ## [1.1.0] - 2026-12-05
