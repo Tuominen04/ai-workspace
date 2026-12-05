@@ -8,7 +8,8 @@ recorded in [DECISIONS.md](../DECISIONS.md); how a release is made is in
 ## Running from source
 
 - **Core and command line:** `cargo build`, `cargo test --workspace`, `cargo run -- <args>`.
-- **Desktop app** (needs WebKitGTK and Node): from `desktop/`, `npm ci`, then `npm run tauri dev`.
+- **Desktop app** (needs WebKitGTK and Node on Linux; the Visual Studio Build Tools and Node
+  on Windows, see `docs/desktop.md`): from `desktop/`, `npm ci`, then `npm run tauri dev`.
 
 Set `AI_WORKSPACE_HOME` to a scratch folder while trying things, so your real workspace is
 never touched:
