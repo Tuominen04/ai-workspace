@@ -21,7 +21,7 @@ never the fixture.
 ## Layout
 
 ```text
-<workspace>/                    ~/AI-Workspace unless chosen otherwise (see "User settings";
+<workspace>/                    ~/AI-Workspace unless chosen otherwise (see "User settings")
 ├── Base/                       notes shared by every project; Markdown read, three levels deep
 ├── Projects/
 │   ├── <project>/              one folder per project; its name is the project's folder name
