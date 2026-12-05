@@ -527,6 +527,8 @@ Platform
 
 * Linux on x86_64: Fedora, Ubuntu 24.04+, Debian 13+, Linux Mint 22+, and other
   distributions through the AppImage (ADR-0017)
+* Windows 11 on x64, through a per-user NSIS installer, with Ollama for Windows; Ollama in
+  Podman is Linux only (ADR-0020)
 
 Future technology choices should support—not redefine—the architecture.
 

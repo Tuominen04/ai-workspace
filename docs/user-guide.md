@@ -1,8 +1,12 @@
 # User guide
 
 Everything AI Workspace does, for the person using it. To install, update or remove it
-(Fedora `.rpm`, Ubuntu/Debian/Mint `.deb`, or the AppImage for other distributions), see the
-[README](../README.md#quick-start).
+(Fedora `.rpm`, Ubuntu/Debian/Mint `.deb`, the AppImage for other distributions, or the setup
+`.exe` for Windows 11), see the [README](../README.md#quick-start).
+
+Paths are written the Linux way, with `~` for your home folder. On Windows, `~` is
+`%USERPROFILE%` (usually `C:\Users\<you>`) and the folders are separated by `\`; the few
+places where Windows differs are listed under [On Windows](#on-windows).
 
 - [The workspace](#the-workspace)
 - [The window](#the-window)
@@ -19,6 +23,7 @@ Everything AI Workspace does, for the person using it. To install, update or rem
 - [When something goes wrong](#when-something-goes-wrong)
   - [Finding the cause of an error](#finding-the-cause-of-an-error)
 - [Privacy](#privacy)
+- [On Windows](#on-windows)
 
 ## The workspace
 
@@ -93,7 +98,9 @@ your notes are added after its rules. See Ollama's
 
 ## Running Ollama in Podman
 
-Instead of installing Ollama, you can run it in a Podman container; AI Workspace then starts
+On Linux, instead of installing Ollama, you can run it in a Podman container (not on
+Windows, where Podman needs a virtual machine: there, `runtime = "podman"` is refused with a
+message saying to use `runtime = "ollama"`); AI Workspace then starts
 the container when a chat needs it and stops it when the app closes. The app never downloads
 anything itself, so you fetch the image once:
 
@@ -258,6 +265,7 @@ All four are in a project's right-click menu and on its **Overview**.
 - **Delete…** asks first, then moves the project to the Trash, where the Files app can restore
   it. GNOME can empty the Trash after 30 days: Settings → Privacy & Security → File History &
   Trash. If a drive has no Trash, a second warning offers to erase the project permanently.
+  On Windows the project goes to the Recycle Bin, where **Restore** puts it back.
 
 An open chat in the project is ended first. When a name is already taken, the app says
 "Already exists" and changes nothing.
@@ -274,7 +282,7 @@ can be put away.
 
 To use another folder than `~/AI-Workspace`, create it and choose it under **Configuration** →
 **Workspace folder**. An open chat is ended first. The choice is saved in
-`~/.config/ai-workspace/config.toml`:
+`~/.config/ai-workspace/config.toml` (on Windows `%APPDATA%\ai-workspace\config.toml`):
 
 ```toml
 workspace_root = "/home/you/ai-local/workspaces"
@@ -318,6 +326,10 @@ list in a chat says which):
   messages go to the terminal the app was started from. Close the app, run `ai-workspace` in a
   terminal, and repeat what failed.
 - **Ollama in Podman**: `podman logs ai-workspace-ollama` while the session is open.
+- **On Windows**, Ollama for Windows writes its messages to `%LOCALAPPDATA%\Ollama\server.log`
+  (the Ollama icon in the notification area → **View logs** opens the folder). When the app
+  started Ollama itself, start the Ollama app instead and repeat what failed, so the messages
+  land there.
 
 Common causes in Ollama's messages: not enough memory for the model (choose a smaller one), a
 processor without the instructions Ollama needs (in a virtual machine, give it the host's
@@ -332,8 +344,8 @@ grant, refusal and revocation. The app keeps no other log, and sends nothing any
 AI Workspace connects only to Ollama on your own computer (`127.0.0.1:11434`). It sends no
 telemetry, needs no account, and changes files only when you ask: creating, saving a note,
 granting, archiving, cloning, renaming or deleting. Removing the app (`sudo dnf remove
-ai-workspace`, `sudo apt remove ai-workspace`, or deleting the AppImage) leaves your workspace
-untouched.
+ai-workspace`, `sudo apt remove ai-workspace`, deleting the AppImage, or uninstalling on
+Windows) leaves your workspace untouched.
 
 **Ollama itself.** Recent Ollama versions contact `ollama.com` on their own when they start,
 for model recommendations and a list of cloud models. When the app starts Ollama (`ollama
@@ -355,3 +367,33 @@ AI Workspace or the workspace:
 4. `systemctl show ollama --property=Environment` now shows `OLLAMA_NO_CLOUD=1`.
 
 For a container you start yourself, add `--env OLLAMA_NO_CLOUD=1` to `podman run`.
+
+On Windows, the Ollama app reads the setting from your user environment variables:
+
+1. Open Start, search for "environment variables", and choose **Edit environment variables
+   for your account**.
+2. Under **User variables**, choose **New…**, name it `OLLAMA_NO_CLOUD`, value `1`, and press
+   **OK** twice.
+3. Quit Ollama (its icon in the notification area → **Quit Ollama**) and start it again from
+   the Start menu.
+
+## On Windows
+
+AI Workspace on Windows 11 works as on Linux, with these differences:
+
+- **Folders.** The workspace is `%USERPROFILE%\AI-Workspace` unless you choose another, and
+  the saved choice is in `%APPDATA%\ai-workspace\config.toml`. The app itself is installed in
+  `%LOCALAPPDATA%\AI Workspace`.
+- **Ollama.** Use [Ollama for Windows](https://ollama.com/download/windows). While its app
+  runs in the notification area, AI Workspace uses it; when it does not, AI Workspace starts
+  `ollama serve` itself, without a window, and stops it (and the model processes it started)
+  when the app closes. Both keep models in `%USERPROFILE%\.ollama\models`, so they see the
+  same models. Ollama in Podman is Linux only.
+- **Installing.** The setup is not signed yet, so SmartScreen may warn the first time: **More
+  info** → **Run anyway**. The window uses Microsoft Edge WebView2, which is part of
+  Windows 11.
+- **Updating.** Run the new release's setup; it replaces the installed version.
+- **Removing.** Settings → Apps → Installed apps → **AI Workspace** → **Uninstall**. Your
+  workspace and `config.toml` stay. If you tick the uninstaller's option to delete the
+  application data, it also removes the window's own storage (the theme choice), nothing else.
+- **Deleting a project** moves it to the Recycle Bin.
