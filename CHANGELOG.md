@@ -22,6 +22,12 @@ bump pull request renames that section to the new version (see `docs/release.md`
   not `~/AI` (ADR-0021). A folder you chose yourself, or `AI_WORKSPACE_HOME`, is used as
   before.
 
+### Fixed
+
+- The workspace folder is shown and used in its canonical form: on Windows the long form of a
+  short name such as `C:\Users\KEILAU~1\…` (from `%TEMP%`), on Linux with symbolic links
+  resolved. A grant inside the workspace no longer adds its files to the chat context twice.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

@@ -1,7 +1,7 @@
 //! Paths as the system writes them (spec 012, FR-005): Windows' `\\?\` prefix never reaches
 //! what the app shows, stores or compares.
 
-use ai_workspace_core::paths::{canonical, without_verbatim_prefix};
+use ai_workspace_core::paths::{canonical, resolved_root, without_verbatim_prefix};
 use std::path::PathBuf;
 
 #[test]
@@ -54,5 +54,62 @@ fn letter_case_does_not_make_a_different_canonical_path() {
         canonical(&dir).expect("as created"),
         canonical(&upper).expect("upper case")
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A workspace folder that does not exist yet keeps its missing part as written, under its
+/// resolved parent, so the folder `init` creates is already in canonical form.
+#[test]
+fn a_missing_workspace_folder_is_resolved_under_its_nearest_existing_parent() {
+    let temp = std::env::temp_dir();
+    let missing = temp.join("ai-workspace-not-yet").join("AI-Workspace");
+    assert_eq!(
+        resolved_root(missing),
+        canonical(&temp)
+            .expect("the temp folder exists")
+            .join("ai-workspace-not-yet")
+            .join("AI-Workspace")
+    );
+}
+
+#[test]
+fn a_relative_workspace_folder_is_left_as_written() {
+    assert_eq!(
+        resolved_root(PathBuf::from("AI-Workspace")),
+        PathBuf::from("AI-Workspace")
+    );
+}
+
+/// On Linux a workspace folder reached through a symbolic link resolves to the real folder,
+/// as granted paths do, so a grant inside it is recognised as inside the workspace.
+#[cfg(unix)]
+#[test]
+fn a_workspace_folder_through_a_symbolic_link_resolves_to_the_real_folder() {
+    let base = std::env::temp_dir().join(format!("ai-workspace-link-{}", std::process::id()));
+    let real = base.join("real");
+    std::fs::create_dir_all(&real).expect("folder");
+    let link = base.join("link");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(&real, &link).expect("symbolic link");
+    assert_eq!(
+        resolved_root(link.clone()),
+        canonical(&real).expect("real folder")
+    );
+    assert_eq!(
+        resolved_root(link.join("AI-Workspace")),
+        canonical(&real).expect("real folder").join("AI-Workspace")
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// On Windows the workspace folder takes the letter case the file system has, as granted
+/// paths do.
+#[cfg(windows)]
+#[test]
+fn a_workspace_folder_takes_the_letter_case_of_the_file_system() {
+    let dir = std::env::temp_dir().join("ai-workspace-Root-Case");
+    std::fs::create_dir_all(&dir).expect("folder");
+    let upper = PathBuf::from(dir.to_string_lossy().to_uppercase());
+    assert_eq!(resolved_root(upper), canonical(&dir).expect("as created"));
     let _ = std::fs::remove_dir_all(&dir);
 }

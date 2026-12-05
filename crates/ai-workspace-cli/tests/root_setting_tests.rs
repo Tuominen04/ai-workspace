@@ -21,8 +21,11 @@ impl Sandbox {
             .expect("system clock should be after unix epoch")
             .as_nanos();
         let home = std::env::temp_dir().join(format!("ai-workspace-root-{name}-{unique}"));
+        fs::create_dir_all(home.join("xdg")).expect("sandbox should be created");
+        // In canonical form, as the app resolves the workspace folder: on Windows the
+        // runner's temp folder can be an 8.3 short name.
+        let home = ai_workspace_core::paths::canonical(&home).expect("sandbox should canonicalize");
         let config_home = home.join("xdg");
-        fs::create_dir_all(&config_home).expect("sandbox should be created");
         Self { home, config_home }
     }
 
