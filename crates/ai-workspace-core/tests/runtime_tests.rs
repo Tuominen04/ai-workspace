@@ -11,12 +11,43 @@ fn spawn_mock_server(response: String) -> String {
         .expect("mock listener should have a local addr");
     thread::spawn(move || {
         if let Ok((mut stream, _)) = listener.accept() {
-            let mut buffer = [0u8; 4096];
-            let _ = stream.read(&mut buffer);
+            read_request(&mut stream);
             let _ = stream.write_all(response.as_bytes());
+            // Close the sending side and let the client finish, rather than dropping a socket
+            // with unread data: Windows answers that with a reset, which the client sees as a
+            // network error before it reads the answer.
+            let _ = stream.shutdown(std::net::Shutdown::Write);
+            let _ = stream.read(&mut [0u8; 1024]);
         }
     });
     format!("http://{addr}")
+}
+
+/// Reads a whole HTTP request: the headers, then `Content-Length` bytes of body.
+fn read_request(stream: &mut std::net::TcpStream) {
+    let mut request = Vec::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        let Ok(read) = stream.read(&mut buffer) else {
+            return;
+        };
+        if read == 0 {
+            return;
+        }
+        request.extend_from_slice(&buffer[..read]);
+        let Some(end) = request.windows(4).position(|w| w == b"\r\n\r\n") else {
+            continue;
+        };
+        let headers = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+        let length = headers
+            .lines()
+            .find_map(|line| line.strip_prefix("content-length:"))
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        if request.len() >= end + 4 + length {
+            return;
+        }
+    }
 }
 
 #[test]
