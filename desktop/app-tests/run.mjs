@@ -28,7 +28,9 @@ import {
   STOP_LEFTOVER_DRIVERS,
   WINDOWS,
   appEnvironment,
+  appWebviewArgs,
   checkTools,
+  lowerWebviewConsole,
   installedApp,
   installedVersion,
   ollamaControl,
@@ -106,7 +108,10 @@ for (const group of groups) {
   // Cut short, the app and tauri-driver are stopped too, before anything else is undone.
   const stopDriver = () => stop(driverProcess);
   onInterrupt.unshift(stopDriver);
-  const driver = new Driver(`http://127.0.0.1:${options.port}`);
+  const driver = new Driver(`http://127.0.0.1:${options.port}`, {
+    args: appWebviewArgs(run, group.ownData),
+    onStart: lowerWebviewConsole,
+  });
   try {
     await driver.start(app);
     for (const check of group.checks) {

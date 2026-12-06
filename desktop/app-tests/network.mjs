@@ -109,6 +109,22 @@ function watchOnWindows() {
   let looks = 0;
   let during = "";
   const outside = new Map();
+  // Host names Windows looked up for the outside addresses (its DNS cache), found while the
+  // entry is still cached: "150.171.27.11" → "www.bing.com".
+  const hosts = new Map();
+  const nameOf = (address) => {
+    if (hosts.has(address)) return;
+    hosts.set(address, "");
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "Get-DnsClientCache | Where-Object Data -eq $env:AIW_ADDRESS | Select-Object -ExpandProperty Entry -Unique"],
+      { encoding: "utf8", timeout: 15_000, windowsHide: true, env: { ...process.env, AIW_ADDRESS: address } },
+      (error, stdout) => {
+        const names = error ? [] : stdout.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
+        if (names.length > 0) hosts.set(address, names.join(", "));
+      },
+    );
+  };
 
   function look(line) {
     if (root === null) return;
@@ -138,7 +154,10 @@ function watchOnWindows() {
       const peer = String(address).includes(":") ? `[${address}]:${port}` : `${address}:${port}`;
       if (onThisMachine(peer)) continue;
       const key = `${names.get(Number(pid)) ?? `pid ${pid}`} → ${peer}`;
-      if (!outside.has(key)) outside.set(key, `${new Date().toISOString().slice(11, 19)} UTC${during ? `, during "${during}"` : ""}`);
+      if (!outside.has(key)) {
+        outside.set(key, { address, when: `${new Date().toISOString().slice(11, 19)} UTC${during ? `, during "${during}"` : ""}` });
+        nameOf(address);
+      }
     }
   }
 
@@ -164,7 +183,9 @@ function watchOnWindows() {
       const name = "The app and what it starts connected only to this machine (TCP connections, sampled about once a second)";
       if (looks === 0) return { name, status: "failed", detail: "the app's processes were never seen running (is PowerShell available?)" };
       if (outside.size > 0) {
-        const list = [...outside].map(([key, when]) => `${key} (${when})`).join("; ");
+        const list = [...outside]
+          .map(([key, { address, when }]) => `${key}${hosts.get(address) ? ` (${hosts.get(address)})` : ""} (${when})`)
+          .join("; ");
         return { name, status: "failed", detail: `connections outside this machine: ${list}` };
       }
       return { name, status: "passed" };

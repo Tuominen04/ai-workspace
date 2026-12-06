@@ -150,8 +150,9 @@ removes is the `ai-workspace-ollama` container it starts itself for the "contain
 check (also when the run is interrupted).
 
 On Windows the app gets `APPDATA` instead of `XDG_CONFIG_HOME` (its settings file is then
-`config\ai-workspace\config.toml` in the run folder) and `WEBVIEW2_USER_DATA_FOLDER` instead of
-`XDG_DATA_HOME` (the webview's storage in `data\`). The Recycle Bin cannot be moved, so the delete
+`config\ai-workspace\config.toml` in the run folder), and the groups with their own data folder
+start WebView2 with `--user-data-dir` there instead of `XDG_DATA_HOME` (the webview's storage in
+`data\`; without it msedgedriver gives each start a new temporary profile). The Recycle Bin cannot be moved, so the delete
 check finds the deleted test project in your Recycle Bin, by its name and the folder it came from,
 and removes that one item for good; nothing else in the Recycle Bin is touched.
 
@@ -219,3 +220,7 @@ What differs from Linux:
 - **Podman**: the `50-podman` group reports itself skipped; the app runs Ollama for Windows
   directly (ADR-0020).
 - **`--hidden`** is Linux only.
+- **A console window** titled `…\msedgewebview2.exe` opens with the app: msedgedriver starts
+  WebView2 with logging on. The runner sends it behind the other windows; it closes with the app.
+- **Network**: the report names each outside address with the host name Windows looked up for it
+  (from its DNS cache), when it has one.

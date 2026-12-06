@@ -4,9 +4,13 @@
 const ELEMENT = "element-6066-11e4-a52e-4f735466cecf";
 
 export class Driver {
-  constructor(url) {
+  /** `args` go to the app's webview on Windows (msedgedriver passes them to WebView2) and to
+   * the app on Linux; `onStart` runs after each start. */
+  constructor(url, { args = [], onStart = () => {} } = {}) {
     this.url = url;
     this.session = null;
+    this.args = args;
+    this.onStart = onStart;
   }
 
   async call(method, path, body) {
@@ -26,9 +30,10 @@ export class Driver {
   /** Starts the app given as `application` (an executable path). */
   async start(application) {
     const value = await this.call("POST", "/session", {
-      capabilities: { alwaysMatch: { "tauri:options": { application } } },
+      capabilities: { alwaysMatch: { "tauri:options": { application, args: this.args } } },
     });
     this.session = value.sessionId;
+    this.onStart();
   }
 
   async quit() {

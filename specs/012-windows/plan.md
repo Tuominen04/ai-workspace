@@ -25,7 +25,7 @@ The engine is mostly portable already: the Linux-only code (closing inherited fi
    - `docs/workspace-format.md`: the settings file and default folder on Windows (the format itself unchanged).
    - `docs/release.md`, `CLAUDE.md`, `ARCHITECTURE.md`, `SECURITY.md`: Windows in releases and in the platform notes; `CHANGELOG.md` under Unreleased.
 5. **Release tests on Windows**
-   - `run.mjs`: the Windows driver (`msedgedriver`, checked against the WebView2 version, with a clear message when missing); `%USERPROFILE%\ai-local\release\v<version>\`; the run's settings through `APPDATA` and the WebView2 data through `WEBVIEW2_USER_DATA_FOLDER` instead of `XDG_*`.
+   - `run.mjs`: the Windows driver (`msedgedriver`, checked against the WebView2 version, with a clear message when missing); `%USERPROFILE%\ai-local\release\v<version>\`; the run's settings through `APPDATA` and the WebView2 data through `--user-data-dir` (passed via tauri-driver; msedgedriver otherwise uses a temporary profile) instead of `XDG_*`.
    - `--stop-ollama` on Windows: quit the tray app and `ollama` processes, start the tray app again at the end.
    - `network.mjs`: the process tree and connections from PowerShell (`Get-CimInstance Win32_Process`, `Get-NetTCPConnection`, `Get-NetUDPEndpoint`), the same report.
    - Delete checks: look for the deleted project in the Recycle Bin and remove only that item.

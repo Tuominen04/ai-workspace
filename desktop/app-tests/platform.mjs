@@ -146,12 +146,63 @@ export function installedVersion() {
 /**
  * The environment that points the app at the run folder: its per-user settings
  * (`XDG_CONFIG_HOME` on Linux, `APPDATA` on Windows; either way `<config>/ai-workspace/config.toml`),
- * and with `ownData` the webview's storage (the theme) and, on Linux, the Trash
- * (`XDG_DATA_HOME`; on Windows `WEBVIEW2_USER_DATA_FOLDER`, the Recycle Bin cannot be moved).
+ * and on Linux with `ownData` the webview's storage (the theme) and the Trash (`XDG_DATA_HOME`).
  */
 export function appEnvironment(run, ownData) {
-  if (WINDOWS) return { APPDATA: run.config, ...(ownData ? { WEBVIEW2_USER_DATA_FOLDER: run.data } : {}) };
+  if (WINDOWS) return { APPDATA: run.config };
   return { XDG_CONFIG_HOME: run.config, ...(ownData ? { XDG_DATA_HOME: run.data } : {}) };
+}
+
+/**
+ * On Windows with `ownData`, WebView2's storage (the theme) in the run folder. msedgedriver
+ * otherwise gives every start a new temporary profile, so nothing would survive a restart; the
+ * Recycle Bin cannot be moved. The arguments reach WebView2 through tauri-driver and msedgedriver.
+ */
+export function appWebviewArgs(run, ownData) {
+  return WINDOWS && ownData ? [`--user-data-dir=${run.data}`] : [];
+}
+
+/**
+ * On Windows, msedgedriver starts WebView2 with logging on, and WebView2 opens a console window
+ * for it in front of the app. For the next 20 seconds this sends each new such window to the
+ * back, once, so it stays open (and can be brought forward) without covering the app. In the
+ * background: the checks do not wait for it.
+ */
+export function lowerWebviewConsole() {
+  if (!WINDOWS) return;
+  const script = `
+    Add-Type @"
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class AiwConsole {
+  delegate bool EnumProc(IntPtr window, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr data);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int cx, int cy, uint flags);
+  static readonly HashSet<IntPtr> lowered = new HashSet<IntPtr>();
+  public static void Lower() {
+    EnumWindows((window, data) => {
+      if (!lowered.Contains(window) && IsWindowVisible(window)) {
+        var title = new StringBuilder(512);
+        GetWindowText(window, title, 512);
+        if (title.ToString().EndsWith("msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)) {
+          // HWND_BOTTOM, without moving, resizing or activating it.
+          SetWindowPos(window, new IntPtr(1), 0, 0, 0, 0, 0x13);
+          lowered.Add(window);
+        }
+      }
+      return true;
+    }, IntPtr.Zero);
+  }
+}
+"@
+    $end = (Get-Date).AddSeconds(20)
+    while ((Get-Date) -lt $end) { [AiwConsole]::Lower(); Start-Sleep -Milliseconds 300 }`;
+  try {
+    spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: "ignore", windowsHide: true }).unref();
+  } catch {
+    // Only a convenience: the window then stays in front.
+  }
 }
 
 /** Starts a program in a process group of its own (Linux), or without a console window
