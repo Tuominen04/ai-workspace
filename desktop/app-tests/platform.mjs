@@ -85,7 +85,7 @@ function webView2Version() {
 
 function edgeDriverDownload(webView2) {
   const which = webView2 ? `version ${webView2.split(".")[0]} (WebView2 is ${webView2})` : "the version that matches your WebView2";
-  return `download Microsoft Edge WebDriver ${which} from https://developer.microsoft.com/microsoft-edge/tools/webdriver/ and put msedgedriver.exe on PATH (see app-tests/README.md).`;
+  return `download Microsoft Edge WebDriver ${which} from https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/ then add the folder that holds msedgedriver.exe to your user Path and open a new terminal (see app-tests/README.md).`;
 }
 
 /** Why the Edge WebDriver at `driver` cannot drive this WebView2, or null when it can. The

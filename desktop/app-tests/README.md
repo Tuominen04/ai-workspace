@@ -187,8 +187,10 @@ Setup, once per machine:
 1. Node 22 and `npm ci` in `desktop\`; `cargo install tauri-driver --locked`.
 2. Microsoft Edge WebDriver, `msedgedriver.exe`, the version that matches the WebView2 runtime
    the app uses: download it from
-   <https://developer.microsoft.com/microsoft-edge/tools/webdriver/> and put the folder that holds
-   `msedgedriver.exe` on your PATH. WebView2 updates by itself, so the driver drifts: before
+   <https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/> keep `msedgedriver.exe` in a
+   folder of its own (such as `%USERPROFILE%\Tools\msedgedriver`), add that folder to your **user**
+   Path (Start → "Edit environment variables for your account"; no administrator rights needed),
+   and open a new terminal. WebView2 updates by itself, so the driver drifts: before
    anything starts, the runner compares their major versions and, when they differ, names the
    version to download. It never downloads anything itself.
 3. Ollama for Windows, with the model pulled (`ollama pull qwen3:1.7b`). Its tray app and the
