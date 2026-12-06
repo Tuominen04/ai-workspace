@@ -18,14 +18,14 @@ Write down:
   cd desktop && npm ci && npm run tauri build -- --ci -- --locked
   ```
 
-- [ ] Install it, from the repository root:
+- [ ] Install it, from the repository root, naming the candidate's file (the folder also keeps the packages of earlier builds, and a `*.rpm` pattern would hand dnf all of them):
 
   ```bash
-  sudo dnf reinstall ./target/release/bundle/rpm/*.rpm -y
+  sudo dnf install "./target/release/bundle/rpm/AI Workspace-<version>-1.x86_64.rpm" -y
   ```
 
-  Use `reinstall` while the candidate has the same version as the installed release (the version is only bumped in the release pull request, after this checklist): `dnf install` skips a package of a version that is already installed and leaves the old build in place. Use `sudo dnf install` instead if AI Workspace is not installed at all.
-- [ ] The candidate is what runs: `rpm -qi ai-workspace` shows today's **Build Date**.
+  `dnf install` upgrades when the candidate's version is newer than the installed one. When it is the same version, use `sudo dnf reinstall` with the same file: `install` skips a version that is already installed, and `reinstall` never changes the version.
+- [ ] The candidate is what runs: `rpm -qi ai-workspace` shows the candidate's **Version** and today's **Build Date**.
 
 ## 2. Release tests
 
