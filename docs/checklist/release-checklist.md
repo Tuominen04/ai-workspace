@@ -58,7 +58,7 @@ What the release tests cannot judge or reach.
 - [ ] Close the window with its close button during an answered chat: it asks about a session note.
 - [ ] **Delete…** a project: it is in the Files app's Trash and can be restored from there.
 - [ ] A copy of your real workspace (pointed to with `AI_WORKSPACE_HOME`) loads and validates, with all its projects and notes.
-- [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
+- [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `watch podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
 
 ## 4. Upgrade and removal
 
