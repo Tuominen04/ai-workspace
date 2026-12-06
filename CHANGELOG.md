@@ -18,6 +18,9 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ### Changed
 
+- **Configuration** names the settings file where the app keeps it (under `$XDG_CONFIG_HOME`
+  when that is set), and on Windows the app's texts name the Recycle Bin and Ollama for
+  Windows' model folder.
 - The default workspace folder is `~/AI-Workspace` (on Windows `%USERPROFILE%\AI-Workspace`),
   not `~/AI` (ADR-0021). A folder you chose yourself, or `AI_WORKSPACE_HOME`, is used as
   before.

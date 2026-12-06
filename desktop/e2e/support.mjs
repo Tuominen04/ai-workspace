@@ -18,6 +18,7 @@ export function launch() {
 export const FIXTURE = {
   status: {
     initialized: true,
+    platform: "linux",
     root: "/home/me/AI",
     root_source: "user config file /home/me/.config/ai-workspace/config.toml",
     base: "/home/me/AI/Base",
@@ -79,6 +80,7 @@ export const FIXTURE = {
     active_root: "/home/me/AI",
     root_source: "user config file /home/me/.config/ai-workspace/config.toml",
     config_file: "/home/me/AI/Config/workspace.toml",
+    settings_file: "/home/me/.config/ai-workspace/config.toml",
     default_model: "qwen3.6:latest",
     runtime: "the installed ollama command",
     project_metadata_file: "project.toml",

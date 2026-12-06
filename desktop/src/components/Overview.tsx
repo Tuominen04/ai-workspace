@@ -1,8 +1,9 @@
 import { useCallback, useState, type FormEvent } from "react";
 
-import { engine, type ProjectDetails, type ProjectMoved, type WorkspaceStatus } from "../lib/engine";
+import { engine, type Platform, type ProjectDetails, type ProjectMoved, type WorkspaceStatus } from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
+import { modelPlaces, trashWords } from "../lib/system";
 import { counted, dateText } from "../lib/words";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
@@ -92,6 +93,7 @@ export function Overview({
     <ProjectOverview
       key={project}
       name={project}
+      platform={status.platform}
       onArchived={onArchived}
       onCloned={onCloned}
       onDelete={() => onDelete(project, false)}
@@ -161,12 +163,14 @@ function ArchivedOverview({
 
 function ProjectOverview({
   name,
+  platform,
   onArchived,
   onCloned,
   onDelete,
   onRename,
 }: {
   name: string;
+  platform: Platform;
   onArchived: (moved: ProjectMoved) => void;
   onCloned: (clone: ProjectDetails) => void;
   onDelete: () => void;
@@ -190,7 +194,7 @@ function ProjectOverview({
       >
         {archive.busy ? "Archiving…" : "Archive"}
       </button>
-      <button type="button" className="quiet danger" onClick={onDelete} title="Move it to the Trash">
+      <button type="button" className="quiet danger" onClick={onDelete} title={`Move it to the ${trashWords(platform).name}`}>
         Delete…
       </button>
     </>
@@ -242,7 +246,7 @@ function ProjectOverview({
         <dd className="path">{p.path}</dd>
         <dt>Model</dt>
         <dd>
-          <ModelSetting project={p.name} model={p.model} onChanged={reload} />
+          <ModelSetting project={p.name} model={p.model} platform={platform} onChanged={reload} />
         </dd>
         <dt>Created</dt>
         <dd>{dateText(p.created_at)}</dd>
@@ -266,10 +270,12 @@ function ProjectOverview({
 function ModelSetting({
   project,
   model,
+  platform,
   onChanged,
 }: {
   project: string;
   model: string | null;
+  platform: Platform;
   onChanged: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -366,7 +372,7 @@ function ModelSetting({
           </button>
         )}
       </p>
-      {installed.length === 0 && whereModels && <WhereModels />}
+      {installed.length === 0 && whereModels && <WhereModels platform={platform} />}
       {failure && <Failure message={failure.message} kind={failure.kind} />}
     </form>
   );
@@ -374,33 +380,26 @@ function ModelSetting({
 
 /**
  * Why the list of models can be empty: each Ollama keeps its own models, and only the one
- * running now is asked.
+ * running now is asked. Where they are depends on the system (spec 012).
  */
-function WhereModels() {
+function WhereModels({ platform }: { platform: Platform }) {
+  const { places, useThem } = modelPlaces(platform);
   return (
     <div className="help-text" role="note" aria-label="Where your models are">
       <p>
         Each Ollama keeps its own models, and this list shows only those of the Ollama running
-        now. Nothing runs until a chat session starts one, unless Ollama runs as a service.
+        now. Nothing runs until a chat session starts one, unless Ollama is already running.
       </p>
       <ul>
-        <li>
-          Ollama&apos;s installer runs it as a <strong>system service</strong>, with models in{" "}
-          <code>/usr/share/ollama/.ollama/models</code>.
-        </li>
-        <li>
-          When nothing is running, AI Workspace <strong>starts Ollama as you</strong>, with
-          models in <code>~/.ollama/models</code>.
-        </li>
-        <li>
-          <strong>Ollama in Podman</strong> keeps its own, in the{" "}
-          <code>ai-workspace-ollama</code> volume.
-        </li>
+        {places.map((place) => (
+          <li key={place.where}>
+            {place.who}: <code>{place.where}</code>.
+          </li>
+        ))}
       </ul>
       <p>
-        To use the models you downloaded through the service, start it (
-        <code>sudo systemctl start ollama</code>) and start the chat session again. Or download a
-        model into the Ollama that runs: <code>ollama pull &lt;model&gt;</code>.
+        {useThem} Or download a model into the Ollama that runs:{" "}
+        <code>ollama pull &lt;model&gt;</code>.
       </p>
     </div>
   );
