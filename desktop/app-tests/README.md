@@ -151,7 +151,7 @@ check (also when the run is interrupted).
 
 On Windows the app gets `APPDATA` instead of `XDG_CONFIG_HOME` (its settings file is then
 `config\ai-workspace\config.toml` in the run folder), and the groups with their own data folder
-start WebView2 with `--user-data-dir` there instead of `XDG_DATA_HOME` (the webview's storage in
+point WebView2 there with the driver's `webviewOptions.userDataFolder` instead of `XDG_DATA_HOME` (the webview's storage in
 `data\`; without it msedgedriver gives each start a new temporary profile). The Recycle Bin cannot be moved, so the delete
 check finds the deleted test project in your Recycle Bin, by its name and the folder it came from,
 and removes that one item for good; nothing else in the Recycle Bin is touched.

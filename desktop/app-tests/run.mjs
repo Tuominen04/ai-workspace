@@ -28,7 +28,7 @@ import {
   STOP_LEFTOVER_DRIVERS,
   WINDOWS,
   appEnvironment,
-  appWebviewArgs,
+  appWebviewOptions,
   checkTools,
   lowerWebviewConsole,
   installedApp,
@@ -109,7 +109,7 @@ for (const group of groups) {
   const stopDriver = () => stop(driverProcess);
   onInterrupt.unshift(stopDriver);
   const driver = new Driver(`http://127.0.0.1:${options.port}`, {
-    args: appWebviewArgs(run, group.ownData),
+    webviewOptions: appWebviewOptions(run, group.ownData),
     onStart: lowerWebviewConsole,
   });
   try {

@@ -154,12 +154,14 @@ export function appEnvironment(run, ownData) {
 }
 
 /**
- * On Windows with `ownData`, WebView2's storage (the theme) in the run folder. msedgedriver
- * otherwise gives every start a new temporary profile, so nothing would survive a restart; the
- * Recycle Bin cannot be moved. The arguments reach WebView2 through tauri-driver and msedgedriver.
+ * On Windows with `ownData`, the WebView2 options that put the webview's storage (the theme) in
+ * the run folder. msedgedriver otherwise gives every start a new temporary profile, so nothing
+ * would survive a restart. Neither `--user-data-dir` in `args` (it goes to the app, not the
+ * browser) nor the `WEBVIEW2_USER_DATA_FOLDER` variable (msedgedriver overrides it) works; the
+ * driver's own `webviewOptions.userDataFolder` does. Linux uses `XDG_DATA_HOME` instead.
  */
-export function appWebviewArgs(run, ownData) {
-  return WINDOWS && ownData ? [`--user-data-dir=${run.data}`] : [];
+export function appWebviewOptions(run, ownData) {
+  return WINDOWS && ownData ? { userDataFolder: run.data } : undefined;
 }
 
 /**
