@@ -6,7 +6,7 @@
 use ai_workspace_core::Engine;
 use ai_workspace_core::paths::{RootSource, WorkspacePaths};
 use aiw_desktop::commands::{self, OpenSession};
-use aiw_desktop::dto::{Fix, FixAction, Severity};
+use aiw_desktop::dto::{Fix, FixAction, Platform, Severity};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -32,6 +32,13 @@ fn status_lists_projects_and_says_where_the_root_came_from() {
     assert_eq!(status.root_source, "environment variable AI_WORKSPACE_HOME");
     assert_eq!(status.projects.len(), 1);
     assert_eq!(status.projects[0].name, "router");
+    // The interface names the system's own places from this (spec 012).
+    let expected = if cfg!(windows) {
+        Platform::Windows
+    } else {
+        Platform::Linux
+    };
+    assert_eq!(status.platform, expected);
 
     let details = commands::project_details(&engine, "router").expect("details should load");
     assert_eq!(details.description, "Firewall notes");
@@ -55,6 +62,12 @@ fn configuration_is_read_and_a_missing_file_is_reported() {
         ["Knowledge", "Specs", "Resources", "Session"]
     );
     assert!(settings.config_file.ends_with("workspace.toml"));
+    // Where a chosen folder is remembered, as the core finds it on this system.
+    assert!(
+        settings.settings_file.ends_with("config.toml"),
+        "{}",
+        settings.settings_file
+    );
     assert_eq!(settings.runtime, "the installed ollama command");
 
     std::fs::remove_file(engine.paths().workspace_config_file())

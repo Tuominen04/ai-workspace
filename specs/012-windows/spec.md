@@ -112,6 +112,7 @@ The maintainer runs `npm run app-tests` on the Windows 11 machine before a relea
 - **FR-013**: The release tests MUST run on Windows 11 (User Story 4); a group that cannot run on Windows (Podman) reports itself skipped with the reason.
 - **FR-014**: README, the user guide, `docs/release.md`, `docs/workspace-format.md` (the Windows paths for the settings file and the default folder) and the release checklist MUST cover Windows: download and SmartScreen, installing, updating, removing, Ollama for Windows and `OLLAMA_NO_CLOUD`, and the Recycle Bin.
 - **FR-015**: The app MUST NOT add any network connection, telemetry or update check on Windows; it connects only to `127.0.0.1:11434`, as on Linux.
+- **FR-016**: On Windows the app's own texts MUST name Windows' places: the Recycle Bin (not the Trash) when deleting a project, Ollama for Windows' model folder `%USERPROFILE%\.ollama\models` (not the Linux service, `sudo` or Podman) when the model list is empty, and the settings file where the core finds it. The desktop shell tells the interface which system it runs on.
 
 ### Key Entities
 

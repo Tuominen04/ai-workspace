@@ -96,6 +96,7 @@ export function ConfigPanel({ onChanged }: Props) {
         </>
       )}
       <WorkspaceFolder
+        settingsFile={settings.state === "ready" ? settings.value.settings_file : null}
         onSaved={(change) => {
           setOfferKey((key) => key + 1);
           changed(change);
@@ -164,7 +165,14 @@ function SwitchNow({ onSwitched }: { onSwitched: (change: WorkspaceChange) => vo
 }
 
 /** Choose another workspace folder; it is saved in the per-user settings file. */
-function WorkspaceFolder({ onSaved }: { onSaved: (change: WorkspaceChange) => void }) {
+function WorkspaceFolder({
+  settingsFile,
+  onSaved,
+}: {
+  /** Where the choice is remembered, as the engine reports it; null until it is read. */
+  settingsFile: string | null;
+  onSaved: (change: WorkspaceChange) => void;
+}) {
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<RootSaved | null>(null);
@@ -192,8 +200,16 @@ function WorkspaceFolder({ onSaved }: { onSaved: (change: WorkspaceChange) => vo
     <>
       <h3>Workspace folder</h3>
       <p className="muted small">
-        Use another existing folder as the workspace. It is remembered in
-        ~/.config/ai-workspace/config.toml; an open chat session is ended first.
+        Use another existing folder as the workspace. It is remembered
+        {settingsFile ? (
+          <>
+            {" "}
+            in <span className="path">{settingsFile}</span>
+          </>
+        ) : (
+          " in your settings file"
+        )}
+        ; an open chat session is ended first.
       </p>
       <form className="search" onSubmit={save} aria-label="Workspace folder">
         <input

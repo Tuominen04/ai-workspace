@@ -19,6 +19,7 @@ import {
   type ProjectRenamed,
   type SessionInfo,
 } from "./lib/engine";
+import { trashWords } from "./lib/system";
 import { useLoad } from "./lib/useLoad";
 
 // The whole workspace and a project each have their own tabs; a project opens on its chat.
@@ -131,10 +132,11 @@ function Workspace() {
     if (deleted.session_closed) setSession(null);
     refresh();
     select(null);
+    const trash = trashWords(status.state === "ready" ? status.value.platform : "linux");
     setNotice(
       deleted.erased
         ? `Erased ${deleted.name}.`
-        : `Moved ${deleted.name} to the Trash. Restore it from the Files app's Trash if you need it back.`,
+        : `Moved ${deleted.name} to the ${trash.name}. ${trash.restore} if you need it back.`,
     );
   }
 
@@ -285,6 +287,7 @@ function Workspace() {
         <DeleteDialog
           name={deleting.name}
           archived={deleting.archived}
+          platform={status.state === "ready" ? status.value.platform : "linux"}
           onDeleted={deletedDone}
           onCancel={() => setDeleting(null)}
         />
