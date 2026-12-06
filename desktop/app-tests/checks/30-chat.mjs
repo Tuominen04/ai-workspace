@@ -148,14 +148,16 @@ export const group = {
         await driver.click(tab("Permissions"));
         await driver.type('[aria-label="Path to grant"]', folder);
         await driver.click(button("Grant"));
-        await driver.waitFor(`[aria-label="Revoke ${folder}"]`);
+        // A Windows path has backslashes, which are escapes inside a CSS string.
+        const revoke = `[aria-label="${`Revoke ${folder}`.replace(/[\\"]/g, "\\$&")}"]`;
+        await driver.waitFor(revoke);
         await driver.click(tab("Chat"));
         await until(
           async () => (await context(driver)).includes("granted-note.md"),
           async () => `granted-note.md is not in the context list after the grant:\n${await context(driver)}`,
         );
         await driver.click(tab("Permissions"));
-        await driver.click(`[aria-label="Revoke ${folder}"]`);
+        await driver.click(revoke);
         await driver.click(tab("Chat"));
         await until(
           async () => !(await context(driver)).includes("granted-note.md"),
