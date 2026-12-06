@@ -71,15 +71,35 @@ export class Driver {
     throw new Error(`timed out after ${timeout / 1000} s waiting for ${selector} (${last})`);
   }
 
+  /**
+   * Runs `act` on the element matching `selector`, found again if the page replaced it in
+   * between (React can redraw a part of the window after `waitFor` found it, and WebDriver then
+   * answers "stale element reference"). Up to three tries; any other error is thrown at once.
+   */
+  async onElement(selector, options, act) {
+    for (let attempt = 1; ; attempt++) {
+      const id = await this.waitFor(selector, options);
+      try {
+        return await act(id);
+      } catch (error) {
+        if (attempt >= 3 || !String(error.message).includes("stale element reference")) throw error;
+        await sleep(100);
+      }
+    }
+  }
+
   async click(selector, options) {
-    const id = await this.waitFor(selector, options);
-    await this.call("POST", this.s(`/element/${id}/click`), {});
+    await this.onElement(selector, options, (id) => this.call("POST", this.s(`/element/${id}/click`), {}));
   }
 
   /** A right-click on the element, as a person opens a context menu. */
   async contextClick(selector, options) {
-    const id = await this.waitFor(selector, options);
-    await this.call("POST", this.s("/actions"), {
+    await this.onElement(selector, options, (id) => this.rightClick(id));
+    await this.call("DELETE", this.s("/actions")).catch(() => {});
+  }
+
+  rightClick(id) {
+    return this.call("POST", this.s("/actions"), {
       actions: [
         {
           type: "pointer",
@@ -93,13 +113,13 @@ export class Driver {
         },
       ],
     });
-    await this.call("DELETE", this.s("/actions")).catch(() => {});
   }
 
   async type(selector, text, options) {
-    const id = await this.waitFor(selector, options);
-    await this.call("POST", this.s(`/element/${id}/clear`), {}).catch(() => {});
-    await this.call("POST", this.s(`/element/${id}/value`), { text });
+    await this.onElement(selector, options, async (id) => {
+      await this.call("POST", this.s(`/element/${id}/clear`), {}).catch(() => {});
+      await this.call("POST", this.s(`/element/${id}/value`), { text });
+    });
   }
 
   /** Runs `script` in the window (`arguments[0]`… are `args`) and returns its result. */
