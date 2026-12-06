@@ -71,6 +71,24 @@ On the test machines (spec 010, "Test machines"): virtual machines with about 4 
 
 - Machine: ______ (VM 1: Ubuntu 24.04 LTS, `.deb` with installed Ollama, then the AppImage; VM 2: Debian 13, `.deb` with Ollama in Podman; VM 3: openSUSE, AppImage with installed Ollama)
 - Package tried: ______
+- From root, starts read-only Python's built-in web server
+
+  ```sh
+  cd "./target/release/bundle/deb"
+  python3 -m http.server 8765 --bind 192.168.122.1
+  ```
+
+- Open the port for firefall
+
+  ```sh
+  sudo firewall-cmd --zone=libvirt --add-port=8765/tcp
+  ```
+
+- Close the port when done
+
+  ```sh
+  sudo firewall-cmd --zone=libvirt --remove-port=8765/tcp
+  ```
 
 - [ ] Install the `.deb` (`sudo apt install ./ai-workspace_<version>_amd64.deb`) or make the AppImage executable; **AI Workspace** opens from the menu (`.deb`) or from the file (AppImage).
 - [ ] The release tests pass with that package: `npm run app-tests -- --model qwen3:1.7b` (add `--app <the AppImage> --version <version>` for the AppImage; `--podman --stop-ollama` on VM 2). Report attached. Where the tests are not set up, do instead: no workspace and **Initialize**; a new project with a note, the model set and a chat that uses the note; a granted folder in the context list.
