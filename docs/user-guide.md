@@ -391,7 +391,9 @@ AI Workspace on Windows 11 works as on Linux, with these differences:
   same models. Ollama in Podman is Linux only.
 - **Installing.** The setup is not signed yet, so SmartScreen may warn the first time: **More
   info** → **Run anyway**. The window uses Microsoft Edge WebView2, which is part of
-  Windows 11.
+  Windows 11. The app turns off WebView2's own requests to Microsoft (its feature
+  configuration and component updates) so that it connects only to Ollama (ADR-0022);
+  WebView2 itself is still updated by Windows.
 - **Updating.** Run the new release's setup; it replaces the installed version.
 - **Removing.** Settings → Apps → Installed apps → **AI Workspace** → **Uninstall**. Your
   workspace and `config.toml` stay. If you tick the uninstaller's option to delete the
