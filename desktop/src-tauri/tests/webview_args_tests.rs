@@ -10,10 +10,12 @@ fn browser_args() -> &'static str {
         .map(|at| at + key.len())
         .expect("the window should set additionalBrowserArgs");
     let rest = &CONFIG[start..];
-    let end = rest
-        .find("\"\n")
-        .or_else(|| rest.find("\",\n"))
-        .expect("additionalBrowserArgs should end on its line");
+    // The value ends at the first quote that is not escaped (it holds \" itself). Line
+    // endings differ by checkout (CRLF on Windows), so they are not used.
+    let bytes = rest.as_bytes();
+    let end = (0..bytes.len())
+        .find(|&at| bytes[at] == b'"' && (at == 0 || bytes[at - 1] != b'\\'))
+        .expect("additionalBrowserArgs should be a closed string");
     &rest[..end]
 }
 
