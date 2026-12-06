@@ -1,6 +1,6 @@
 # Release checklist
 
-Run before tagging a release, on real hardware: the current Fedora release with real Ollama and a real model, and the other Linux test machines (section 5). Most steps are automated by the release tests: the real, installed app driven through WebDriver, against real Ollama and Podman. The rest is checked by hand below. Copy this file into the release pull request as `docs/checklist/v<version>.md`, attach the test reports, tick each manual step, and note anything that failed. A failure is filed as an issue labelled `bug` and fixed before tagging.
+Run before tagging a release, on real hardware: the current Fedora release with real Ollama and a real model, the other Linux test machines (section 5) and the Windows 11 machine (section 6, from 1.2). Most steps are automated by the release tests: the real, installed app driven through WebDriver, against real Ollama and Podman. The rest is checked by hand below. Copy this file into the release pull request as `docs/checklist/v<version>.md`, attach the test reports, tick each manual step, and note anything that failed. A failure is filed as an issue labelled `bug` and fixed before tagging.
 
 Write down:
 
@@ -77,6 +77,32 @@ On the test machines (spec 010, "Test machines"): virtual machines with about 4 
 - [ ] **Delete…** a test project: it lands in the desktop's Trash.
 - [ ] Close the window during an answered chat: it asks about a session note.
 - [ ] Remove the package (`sudo apt remove ai-workspace`) or delete the AppImage: the workspace folder stays.
+
+## 6. Windows 11
+
+On the Windows 11 x64 machine (spec 012, ADR-0020), with Ollama for Windows and a model pulled (`ollama pull qwen3:1.7b`). Set up the release tests once as `desktop/app-tests/README.md`, "On Windows", says: Node, `tauri-driver`, and the Microsoft Edge WebDriver that matches WebView2.
+
+- Windows edition and build (`winver`): ______
+- Ollama version (`ollama --version`): ______
+- WebView2 version, and `msedgedriver --version`: ______
+
+- [ ] On `main` at the commit to be tagged, build the setup as the release does, in `desktop\`: `npm ci`, then `npm run tauri build -- --ci -- --locked`. The setup is `target\release\bundle\nsis\AI Workspace_<version>_x64-setup.exe`.
+- [ ] Copy the setup elsewhere (as a download would arrive) and run it: SmartScreen warns about an unknown publisher (**More info** → **Run anyway**), no administrator prompt appears, and nothing is downloaded during installation.
+- [ ] **AI Workspace** is in the Start menu and opens from it, and in Settings → Apps with the right version.
+- [ ] The release tests pass, in `desktop\`, with the tray Ollama running:
+
+  ```powershell
+  npm run app-tests -- --model qwen3:1.7b --stop-ollama
+  ```
+
+  Every group passes except **Ollama in Podman**, which reports itself skipped. The tray Ollama quits during the stopped-Ollama checks and is back at the end. Report: `%USERPROFILE%\ai-local\release\v<version>\run-…\report.md` (attach it).
+- [ ] The window looks right: text, colours in Light and Dark, and a chat reply's list and table.
+- [ ] Close the window with its close button during an answered chat: it asks about a session note.
+- [ ] **Delete…** a test project: it is in the Recycle Bin and can be restored from there.
+- [ ] The user guide's steps for `OLLAMA_NO_CLOUD` with the tray Ollama ("On Windows") work as written.
+- [ ] After quitting the app during a session it started Ollama for (tray Ollama quit first), Task Manager shows no `ollama.exe` left.
+- [ ] Installing over the previous Windows release upgrades it, with the workspace and settings untouched (from the release after 1.2; 1.2 is the first).
+- [ ] Uninstall from Settings → Apps: the app and its Start menu entry are gone, and the workspace folder and `%APPDATA%\ai-workspace\config.toml` stay.
 
 ## Result
 
