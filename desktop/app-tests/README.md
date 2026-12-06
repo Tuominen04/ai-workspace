@@ -187,7 +187,7 @@ Setup, once per machine:
 1. Node 22 and `npm ci` in `desktop\`; `cargo install tauri-driver --locked`.
 2. Microsoft Edge WebDriver, `msedgedriver.exe`, the version that matches the WebView2 runtime
    the app uses: download it from
-   <https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/> keep `msedgedriver.exe` in a
+   <https://developer.microsoft.com/en-us/microsoft-edge/tools/webdriver/>, keep `msedgedriver.exe` in a
    folder of its own (such as `%USERPROFILE%\Tools\msedgedriver`), add that folder to your **user**
    Path (Start → "Edit environment variables for your account"; no administrator rights needed),
    and open a new terminal. WebView2 updates by itself, so the driver drifts: before
