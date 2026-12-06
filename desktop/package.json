@@ -31,7 +31,7 @@
     "eslint-plugin-react-hooks": "^7",
     "globals": "^17",
     "jsdom": "^31.0.1",
-    "playwright": "^1.65.0",
+    "playwright": "^1.65.2",
     "typescript": "^6",
     "typescript-eslint": "^8",
     "vite": "^8",
