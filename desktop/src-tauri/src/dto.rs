@@ -7,7 +7,7 @@
 //! plain numbers.
 
 use ai_workspace_core::config::WorkspaceConfig;
-use ai_workspace_core::paths::{RootSource, WorkspacePaths};
+use ai_workspace_core::paths::{RootSource, WorkspacePaths, user_config_file};
 use ai_workspace_core::search::SearchOutcome;
 use ai_workspace_core::workspace::{
     Action, PermissionCategory, PermissionGrant, PermissionStatus, PermissionViewSnapshot, Project,
@@ -93,6 +93,26 @@ impl From<&Project> for ProjectSummary {
     }
 }
 
+/// The system the app runs on, so the interface names its places: the Trash or the Recycle
+/// Bin, and where Ollama keeps its models (spec 012).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+#[serde(rename_all = "lowercase")]
+pub enum Platform {
+    Linux,
+    Windows,
+}
+
+impl Platform {
+    pub fn current() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Linux
+        }
+    }
+}
+
 /// The workspace at a glance: where it is, why that folder, and its projects.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
@@ -108,6 +128,8 @@ pub struct WorkspaceStatus {
     /// `false` when the folder holds no workspace yet: nothing was created, and Initialize
     /// creates it (issue #55).
     pub initialized: bool,
+    /// The system the app runs on.
+    pub platform: Platform,
 }
 
 impl WorkspaceStatus {
@@ -125,6 +147,7 @@ impl WorkspaceStatus {
             projects: projects.iter().map(ProjectSummary::from).collect(),
             archived: archived.iter().map(ProjectSummary::from).collect(),
             initialized: true,
+            platform: Platform::current(),
         }
     }
 
@@ -440,6 +463,9 @@ pub struct WorkspaceSettings {
     pub root_source: String,
     /// The configuration file these settings were read from.
     pub config_file: String,
+    /// The per-user settings file where a chosen workspace folder is remembered:
+    /// `~/.config/ai-workspace/config.toml`, or `%APPDATA%\ai-workspace\config.toml` on Windows.
+    pub settings_file: String,
     /// The model used by projects that name none.
     pub default_model: String,
     /// How Ollama is started, in words: the installed command or a Podman container with
@@ -463,6 +489,9 @@ impl WorkspaceSettings {
             active_root: path_text(&paths.root),
             root_source: source.describe(),
             config_file: path_text(&paths.workspace_config_file()),
+            settings_file: user_config_file()
+                .map(|file| path_text(&file))
+                .unwrap_or_default(),
             default_model: config.default_model.clone(),
             runtime: runtime_text(config),
             project_metadata_file: config.project_metadata_file.clone(),

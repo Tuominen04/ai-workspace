@@ -17,6 +17,7 @@ import type { InitDone } from "./bindings/InitDone";
 import type { Issue } from "./bindings/Issue";
 import type { NoteSaved } from "./bindings/NoteSaved";
 import type { PermissionPage } from "./bindings/PermissionPage";
+import type { Platform } from "./bindings/Platform";
 import type { ProjectDeleted } from "./bindings/ProjectDeleted";
 import type { ProjectDetails } from "./bindings/ProjectDetails";
 import type { ProjectMoved } from "./bindings/ProjectMoved";
@@ -46,6 +47,7 @@ export type {
   Issue,
   NoteSaved,
   PermissionPage,
+  Platform,
   ProjectDeleted,
   ProjectDetails,
   ProjectMoved,
