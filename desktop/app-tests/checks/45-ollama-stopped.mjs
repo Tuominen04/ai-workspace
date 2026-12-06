@@ -1,12 +1,13 @@
 // The checklist's "Ollama stopped answering" step, with --stop-ollama only: a chat answers,
-// then the Ollama service is stopped, and the next message must say Ollama stopped answering
-// rather than hang or show a status code. The runner stops the service with sudo and always
-// starts it again at the end. Needs --model too. Then, with Ollama still stopped, the app
-// starts its own Ollama for a session and stops it when it closes.
+// then Ollama is stopped, and the next message must say Ollama stopped answering rather than
+// hang or show a status code. The runner stops the service with sudo (on Windows it quits
+// Ollama for Windows' tray app) and always starts it again at the end. Needs --model too.
+// Then, with Ollama still stopped, the app starts its own Ollama for a session and stops it,
+// with its model runners, when it closes.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { WINDOWS, ollamaProcesses, running } from "../platform.mjs";
 import {
   Skip,
   ask,
@@ -43,7 +44,7 @@ export const group = {
         await needModelIn(options, true);
         await ask(driver, "Say hello in one word.");
         ollama.stop();
-        await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after the service was stopped", 30_000);
+        await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after it was stopped", 30_000);
         await driver.type('[aria-label="Message"]', "Are you still there?");
         await driver.click(".composer button[type=submit]");
         await driver.waitForText("Ollama stopped answering on 127.0.0.1:11434", { timeout: 120_000 });
@@ -58,7 +59,7 @@ export const group = {
         if (!ollamaInstalled()) throw new Skip("Ollama is not installed, so the app cannot start it");
         if (ollama.managed) {
           ollama.stop();
-          await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after the service was stopped", 30_000);
+          await until(async () => !(await ollamaAnswers()), () => "Ollama still answers after it was stopped", 30_000);
         }
         if (await ollamaAnswers()) throw new Skip(`Ollama is running: ${ollama.reason}`);
         const before = new Set(ollamaProcesses());
@@ -72,7 +73,8 @@ export const group = {
         await driver.waitForText("Started Ollama for this session", { timeout: 120_000 });
         if (!(await ollamaAnswers())) throw new Error("the app said it started Ollama, but nothing answers on 127.0.0.1:11434");
 
-        // Its own Ollama keeps its models in ~/.ollama/models: an empty list is explained.
+        // An empty model list is explained with this system's places: on Linux its own Ollama
+        // keeps its models in ~/.ollama/models, apart from the service's.
         await driver.click(tab("Overview"));
         await driver.click(button("Change"));
         let listed = false;
@@ -81,8 +83,12 @@ export const group = {
           await driver.waitForText("Ollama did not list any models");
           await driver.click('[aria-label="Where are my models?"]');
           await driver.waitFor('[aria-label="Where your models are"]');
-          await driver.waitForText("/usr/share/ollama/.ollama/models");
-          await driver.waitForText("~/.ollama/models");
+          if (WINDOWS) {
+            await driver.waitForText("%USERPROFILE%\\.ollama\\models");
+          } else {
+            await driver.waitForText("/usr/share/ollama/.ollama/models");
+            await driver.waitForText("~/.ollama/models");
+          }
         }
         await driver.click(button("Cancel"));
 
@@ -101,23 +107,3 @@ export const group = {
     },
   ],
 };
-
-/** Whether process `pid` still runs: an exited one waiting for its parent to collect it (a
- * zombie, state Z) no longer does. */
-function running(pid) {
-  try {
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
-  } catch {
-    return false;
-  }
-}
-
-/** The pids of running `ollama` programs. */
-function ollamaProcesses() {
-  try {
-    return execFileSync("pgrep", ["-x", "ollama"], { encoding: "utf8" }).split("\n").filter(Boolean).map(Number).filter(running);
-  } catch {
-    return []; // pgrep exits 1 when nothing matches.
-  }
-}
