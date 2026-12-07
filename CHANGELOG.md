@@ -27,6 +27,8 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ### Fixed
 
+- `serde_json` 1.0.157, for RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (JSON from untrusted
+  input; the app parses only its own and Ollama's local replies).
 - On Windows the window's engine, WebView2, no longer contacts Microsoft by itself for its
   feature configuration and component updates; the app connects only to Ollama on
   `127.0.0.1:11434`, as on Linux (ADR-0022).
