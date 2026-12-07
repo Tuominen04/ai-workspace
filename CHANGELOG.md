@@ -10,7 +10,7 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-06
+## [1.2.0] - 2026-12-07
 
 ### Added
 
