@@ -191,8 +191,8 @@ Windows (ADR-0020, `specs/012-windows/`)
 
 A per-user setup `.exe` for Windows 11 on x64, unsigned for now, next to the Linux files. The
 app uses Ollama for Windows; Ollama in Podman stays Linux only. CI tests the core and the app
-on Windows, and the release tests run on the maintainer's Windows 11 machine. macOS follows
-later with its own spec.
+on Windows, and the release tests run on the maintainer's Windows 11 machine
+(`docs/checklist/v1.2.0.md`). macOS follows later with its own spec.
 
 ---
 

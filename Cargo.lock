@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "ai-workspace-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "ai-workspace-core",
  "assert_cmd",
@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "ai-workspace-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "libc",
  "serde",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "ai-workspace-desktop"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "ai-workspace-core",
  "serde",

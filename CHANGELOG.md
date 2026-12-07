@@ -10,6 +10,8 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
 ### Added
 
 - A Windows 11 installer, `ai-workspace-<version>-x64-setup.exe`: installs for the current
@@ -143,7 +145,8 @@ The first stable release. The workspace format is frozen for every 1.x release (
 
 Versions 0.1 to 0.5 were not released; see `ROADMAP.md`.
 
-[Unreleased]: https://github.com/Tuominen04/ai-workspace/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Tuominen04/ai-workspace/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Tuominen04/ai-workspace/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Tuominen04/ai-workspace/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Tuominen04/ai-workspace/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Tuominen04/ai-workspace/compare/v0.9.0...v1.0.0

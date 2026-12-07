@@ -18,14 +18,14 @@ Write down:
   cd desktop && npm ci && npm run tauri build -- --ci -- --locked
   ```
 
-- [ ] Install it, from the repository root:
+- [ ] Install it, from the repository root, naming the candidate's file (the folder also keeps the packages of earlier builds, and a `*.rpm` pattern would hand dnf all of them):
 
   ```bash
-  sudo dnf reinstall ./target/release/bundle/rpm/*.rpm -y
+  sudo dnf install "./target/release/bundle/rpm/AI Workspace-<version>-1.x86_64.rpm" -y
   ```
 
-  Use `reinstall` while the candidate has the same version as the installed release (the version is only bumped in the release pull request, after this checklist): `dnf install` skips a package of a version that is already installed and leaves the old build in place. Use `sudo dnf install` instead if AI Workspace is not installed at all.
-- [ ] The candidate is what runs: `rpm -qi ai-workspace` shows today's **Build Date**.
+  `dnf install` upgrades when the candidate's version is newer than the installed one. When it is the same version, use `sudo dnf reinstall` with the same file: `install` skips a version that is already installed, and `reinstall` never changes the version.
+- [ ] The candidate is what runs: `rpm -qi ai-workspace` shows the candidate's **Version** and today's **Build Date**.
 
 ## 2. Release tests
 
@@ -58,7 +58,7 @@ What the release tests cannot judge or reach.
 - [ ] Close the window with its close button during an answered chat: it asks about a session note.
 - [ ] **Delete…** a project: it is in the Files app's Trash and can be restored from there.
 - [ ] A copy of your real workspace (pointed to with `AI_WORKSPACE_HOME`) loads and validates, with all its projects and notes.
-- [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
+- [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `watch podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
 
 ## 4. Upgrade and removal
 
@@ -67,7 +67,33 @@ What the release tests cannot judge or reach.
 
 ## 5. Other Linux systems
 
-On the test machines (spec 010, "Test machines"): virtual machines with about 4 CPUs, 8 GB of memory and a small model such as `qwen3:1.7b`. Copy this section once per machine.
+On the test machines (spec 010, "Test machines"): virtual machines with about 4 CPUs, 8 GB of memory and a small model such as `qwen3:1.7b`. Copy the list below once per machine.
+
+### Getting the package to a VM
+
+With virtual machines on libvirt's default network (NAT, the host at `192.168.122.1`) and firewalld on the host, as on Fedora, a VM can download the packages from the host. On another setup, copy them over as that setup allows.
+
+1. On the host, from the repository's root, serve the bundle folder with Python's built-in web server (read-only, reachable only from the VMs; Ctrl+C stops it):
+
+   ```sh
+   cd "./target/release/bundle"
+   python3 -m http.server 8765 --bind 192.168.122.1
+   ```
+
+2. Open the port in firewalld's `libvirt` zone, which lets VMs reach only DNS, DHCP, SSH and TFTP on the host (until the next reboot or firewall reload):
+
+   ```sh
+   sudo firewall-cmd --zone=libvirt --add-port=8765/tcp
+   ```
+
+3. In the VM, open `http://192.168.122.1:8765/` and download the `.deb` (under `deb/`) or the AppImage (under `appimage/`) **of this version**: the folders keep the packages of earlier builds too.
+4. When done, stop the server and close the port:
+
+   ```sh
+   sudo firewall-cmd --zone=libvirt --remove-port=8765/tcp
+   ```
+
+### Per machine
 
 - Machine: ______ (VM 1: Ubuntu 24.04 LTS, `.deb` with installed Ollama, then the AppImage; VM 2: Debian 13, `.deb` with Ollama in Podman; VM 3: openSUSE, AppImage with installed Ollama)
 - Package tried: ______
