@@ -126,6 +126,9 @@ On the Windows 11 x64 machine (spec 012, ADR-0020), with Ollama for Windows and 
 - [ ] The window looks right: text, colours in Light and Dark, and a chat reply's list and table.
 - [ ] Close the window with its close button during an answered chat: it asks about a session note.
 - [ ] **Delete…** a test project: it is in the Recycle Bin and can be restored from there.
+  Open the Recycle Bin with Win+R → `shell:RecycleBinFolder` (or type that in File Explorer's address bar):
+  on a Windows that is not activated, as in a fresh virtual machine, the desktop icon cannot be turned on,
+  but the Recycle Bin itself works.
 - [ ] The user guide's steps for `OLLAMA_NO_CLOUD` with the tray Ollama ("On Windows") work as written.
 - [ ] After quitting the app during a session it started Ollama for (tray Ollama quit first), Task Manager shows no `ollama.exe` left.
 - [ ] Installing over the previous Windows release upgrades it, with the workspace and settings untouched (from the release after 1.2; 1.2 is the first).
