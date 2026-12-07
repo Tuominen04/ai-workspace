@@ -846,7 +846,8 @@ the maintainer after the 1.2.0 release tests on Windows 11.
    Rust, not from the webview. It does not stop a connection made straight to an IP address.
 4. **A test keeps them.** A shell test fails if the configuration loses any of these arguments.
    The release tests on Windows (ADR-0018) check the result: they must see no outside
-   connection.
+   connection, also in their idle check, which starts the app without WebDriver's switches and
+   leaves it alone for 90 seconds (spec 011, FR-011).
 
 Reason
 
