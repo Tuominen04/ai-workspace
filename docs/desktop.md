@@ -88,7 +88,8 @@ It installs `/usr/bin/ai-workspace`, an **AI Workspace** entry in the applicatio
 an icon and the two license texts. `dnf` pulls in WebKitGTK and GTK. On Windows the setup
 `.exe` installs `ai-workspace.exe` and the license texts in `%LOCALAPPDATA%\AI Workspace`, a
 Start menu entry and an entry under Settings → Apps; the window uses WebView2, part of
-Windows 11 (ADR-0020).
+Windows 11 (ADR-0020). The window's `additionalBrowserArgs` in `tauri.conf.json` keep
+WebView2 off the network (ADR-0022); `tests/webview_args_tests.rs` fails if they are lost.
 
 ## Running it from source
 

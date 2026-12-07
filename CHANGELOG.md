@@ -27,6 +27,9 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ### Fixed
 
+- On Windows the window's engine, WebView2, no longer contacts Microsoft by itself for its
+  feature configuration and component updates; the app connects only to Ollama on
+  `127.0.0.1:11434`, as on Linux (ADR-0022).
 - The workspace folder is shown and used in its canonical form: on Windows the long form of a
   short name such as `C:\Users\ABCDEF~1\…` (from `%TEMP%`), on Linux with symbolic links
   resolved. A grant inside the workspace no longer adds its files to the chat context twice.

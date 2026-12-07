@@ -818,3 +818,45 @@ else; `AI-Workspace` says what the folder is and matches the app's name.
 Status
 
 Accepted
+
+---
+
+## ADR-0022
+
+WebView2 makes no network requests of its own (FR-015 of spec `specs/012-windows/`). Decided with
+the maintainer after the 1.2.0 release tests on Windows 11.
+
+1. **What was found.** WebView2, the window's engine on Windows (ADR-0020), contacts Microsoft by
+   itself: at launch it fetches Edge's feature configuration (`config.edge.skype.com`), and about
+   a minute later, then repeatedly, its component updater asks `edge.microsoft.com` for updates,
+   sending component versions, system details and IDs. No workspace text was sent. The app does
+   not ask for either; they come with the engine.
+2. **Turned off with browser arguments.** The window's `additionalBrowserArgs` in
+   `desktop/src-tauri/tauri.conf.json` passes `--disable-background-networking` (the
+   configuration request) and `--disable-component-update` (the updater). Setting it replaces
+   the arguments Tauri passes by default, so it repeats them:
+   `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection` and
+   `--autoplay-policy=no-user-gesture-required`. The setting has an effect only on Windows;
+   WebKitGTK on Linux ignores it.
+3. **Name lookups refused as a backstop.** `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE
+   localhost, EXCLUDE *.localhost"` makes every host name except `localhost` and `*.localhost`
+   fail to resolve in the webview, so a request a future WebView2 adds cannot reach a named
+   host. The interface needs no other host: its pages are served by Tauri under
+   `tauri.localhost`, its calls to the shell go to `ipc.localhost`, and Ollama is reached from
+   Rust, not from the webview. It does not stop a connection made straight to an IP address.
+4. **A test keeps them.** A shell test fails if the configuration loses any of these arguments.
+   The release tests on Windows (ADR-0018) check the result: they must see no outside
+   connection.
+
+Reason
+
+FR-015 says the app adds no network connection, telemetry or update check on Windows. The
+engine's own requests break that even though the app's code makes none. The cost is that the
+app's WebView2 profile no longer receives component updates, among them certificate revocation
+lists; the app loads only its own local content, so it has no use for them. WebView2 itself is
+still updated by Windows. Microsoft may change these switches between versions, which the
+release tests would show.
+
+Status
+
+Accepted
