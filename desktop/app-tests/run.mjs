@@ -5,6 +5,7 @@
 //   npm run app-tests -- --app ~/Downloads/ai-workspace-1.1.0-x86_64.AppImage
 //   npm run app-tests -- --app ../target/release/ai-workspace --version 1.1.0
 //   npm run app-tests -- workspace                     only the groups whose files match
+//   npm run app-tests -- idle                          only the idle check (the app left alone)
 //
 // On Windows (spec 012) the installed app is the setup's (%LOCALAPPDATA%\AI Workspace), the
 // driver is Microsoft Edge WebDriver, and --stop-ollama quits Ollama for Windows' tray app.
@@ -15,7 +16,8 @@
 // always started again). Each run writes to ~/ai-local/release/v<version>/run-<date>-<time>/
 // (%USERPROFILE%\ai-local\… on Windows) and never touches the real workspace,
 // settings or Trash; nothing it did not create is deleted and nothing is downloaded. The app's
-// connections are watched throughout (network.mjs). See README.md.
+// connections are watched throughout (network.mjs), and at the end the app is started once
+// more directly and left alone for a while (the idle check). See README.md.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
@@ -30,16 +32,21 @@ import {
   appEnvironment,
   appWebviewOptions,
   checkTools,
+  idleEnvironment,
   lowerWebviewConsole,
   installedApp,
   installedVersion,
   ollamaControl,
+  running,
   spawnTree,
   stopTree,
   systemName,
 } from "./platform.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+const IDLE_NAME = "idle";
+// WebView2's component updater first asked Microsoft about a minute after launch (ADR-0022).
+const IDLE_SECONDS = 90;
 
 if (process.env.CI) {
   console.error("The release tests run only on the maintainer's own machines, never in CI (ADR-0018).");
@@ -80,7 +87,9 @@ for (const file of readdirSync(join(HERE, "checks")).filter((name) => name.endsW
   const { group } = await import(pathToFileURL(join(HERE, "checks", file)).href);
   groups.push(group);
 }
-if (groups.length === 0) {
+// The idle check (spec 011 FR-011) runs after the groups: in every run, or when asked for by name.
+const idle = options.only.length === 0 || options.only.some((part) => IDLE_NAME.includes(part));
+if (groups.length === 0 && !idle) {
   console.error(`No group in app-tests/checks matches ${options.only.join(", ")}.`);
   process.exit(1);
 }
@@ -147,6 +156,8 @@ for (const group of groups) {
   }
 }
 
+if (idle) results.push(await leaveAlone());
+
 const watched = network.finish();
 results.push({ group: "Network", ...watched });
 const shownStatus = { passed: "passed ", failed: "FAILED ", skipped: "skipped" }[watched.status];
@@ -154,6 +165,39 @@ console.log(`## Network\n  ${shownStatus} ${watched.name}${watched.detail ? `: $
 ollama.restore();
 writeReport(results);
 process.exit(results.some((result) => result.status === "failed") ? 1 : 0);
+
+/**
+ * Starts the app directly, without WebDriver and its browser switches (msedgedriver adds
+ * `--disable-background-networking`), leaves it untouched while the network watch follows it,
+ * then stops it (spec 011 FR-011). It has started nothing by then: no session is opened.
+ */
+async function leaveAlone() {
+  const name = `Started directly and left alone for ${IDLE_SECONDS} seconds, the app stays open`;
+  console.log("## Idle");
+  setWorkspace(run, run.workspace);
+  const command = options.hidden ? ["xvfb-run", "-a", app] : [app];
+  const child = spawnTree(command[0], command.slice(1), idleEnvironment(run));
+  const stopApp = () => stopTree(child);
+  onInterrupt.unshift(stopApp);
+  network.follow(child.pid);
+  network.during(`Idle: ${name}`);
+  let closed = false;
+  child.on("exit", () => {
+    closed = true;
+  });
+  await sleep(IDLE_SECONDS * 1000);
+  // Decided before stopping it: stopping it is an exit too.
+  const stayedOpen = !closed && running(child.pid);
+  stopApp();
+  onInterrupt.splice(onInterrupt.indexOf(stopApp), 1);
+  await sleep(500);
+  if (!stayedOpen) {
+    console.log(`  FAILED  ${name}: the app closed by itself`);
+    return { group: "Idle", name, status: "failed", detail: "the app closed by itself" };
+  }
+  console.log(`  passed  ${name}`);
+  return { group: "Idle", name, status: "passed" };
+}
 
 async function runCheck(check, context) {
   try {

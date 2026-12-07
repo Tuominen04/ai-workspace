@@ -94,7 +94,7 @@ npm run app-tests -- --model qwen3:1.7b
 | `--stop-ollama` | Let the checks that need Ollama stopped stop the `ollama` system service with sudo (on Windows, quit Ollama for Windows); it is always started again (see "Before a run"). |
 | `--hidden` | Run in a virtual display (Xvfb) instead of showing the window. Linux only. |
 | `--port <n>` | tauri-driver's port, 4444 unless taken; its WebDriver (WebKitWebDriver, or msedgedriver on Windows) gets the next one. |
-| `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words. |
+| `workspace` … | Only the groups in `app-tests/checks/` whose file names contain these words; `idle` names the idle check below. Choosing groups leaves the idle check out unless `idle` is among them. |
 
 ## What the checks cover
 
@@ -109,7 +109,17 @@ npm run app-tests -- --model qwen3:1.7b
 | `45-ollama-stopped` | Ollama stopping during a chat: the next message says it stopped answering; then, with Ollama stopped, the app starts its own, explains an empty model list, and stops it when it quits | `--stop-ollama` and `--model` for the first; Ollama installed and stopped for the second |
 | `50-podman` (Linux only; skipped on Windows) | with `runtime = "podman"`: a missing image named without pulling; a session starts the `ai-workspace-ollama` container, a chat answers in it, ending stops it and keeps its volume; a container you started is used and left running | `--podman`, Podman, the image pulled; `--stop-ollama`, or your Ollama already stopped; the model in the volume for the chat |
 
-After the groups, the report has one more line: the app's network connections. The runner
+After the groups comes the **idle check**: the runner starts the app once more directly, as you
+would, not through WebDriver, with the run's settings and a fresh webview profile in
+`idle-data/`, and leaves it alone for 90 seconds before stopping it. WebDriver starts the
+webview with switches of its own (msedgedriver on Windows adds
+`--disable-background-networking`), which can hide requests the webview makes for a person:
+WebView2's own requests to Microsoft in 1.2.0 were only half seen until this check
+(ADR-0022). Any `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` in your terminal is left out, since it
+would replace the app's own arguments. The check fails if the app closes by itself; the
+network watch below follows it. `npm run app-tests -- idle` runs it alone.
+
+After that, the report has one more line: the app's network connections. The runner
 watches them for the whole run, twice a second with `ss`: the app and everything it starts
 (Ollama, Podman), and the inside of the `ai-workspace-ollama` container, which Podman runs in a
 network of its own (entered with `nsenter`, through `podman unshare` when not root). It fails

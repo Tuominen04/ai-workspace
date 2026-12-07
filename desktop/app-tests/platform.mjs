@@ -5,7 +5,7 @@
 // ask here instead of testing the system themselves.
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir, release, version as osVersion } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -151,6 +151,26 @@ export function installedVersion() {
 export function appEnvironment(run, ownData) {
   if (WINDOWS) return { APPDATA: run.config };
   return { XDG_CONFIG_HOME: run.config, ...(ownData ? { XDG_DATA_HOME: run.data } : {}) };
+}
+
+/**
+ * The environment for starting the app directly, as a person would (the idle check, spec 011
+ * FR-011): the run's settings, a fresh webview profile of its own in the run folder
+ * (`WEBVIEW2_USER_DATA_FOLDER` on Windows, which only msedgedriver overrides; `XDG_DATA_HOME`
+ * on Linux), and no WebView2 browser arguments from the terminal, which would replace the app's
+ * own (ADR-0022).
+ */
+export function idleEnvironment(run) {
+  const data = join(run.dir, "idle-data");
+  mkdirSync(data, { recursive: true });
+  const env = { ...process.env, ...appEnvironment(run, false) };
+  // Windows' variable names ignore case; a copy of process.env does not.
+  for (const name of Object.keys(env)) {
+    if (/^WEBVIEW2_(ADDITIONAL_BROWSER_ARGUMENTS|USER_DATA_FOLDER)$/i.test(name)) delete env[name];
+  }
+  if (WINDOWS) env.WEBVIEW2_USER_DATA_FOLDER = data;
+  else env.XDG_DATA_HOME = data;
+  return env;
 }
 
 /**

@@ -43,7 +43,8 @@ The window opens and the checks run (sudo asks for your password when the stoppe
 - **Chat**: a chat that answers from a project note, a reply's formatting and links, the chat kept while switching tabs, the secret block list, granting and revoking, the session note on ending.
 - **Ollama**: a model Ollama does not have, Ollama stopping mid-chat, and the app's own Ollama started, explained and stopped.
 - **Podman**: a missing image, the container with the session, a chat in it, its volume kept, and a container you started left running.
-- **Network**: the app's connections, watched for the whole run.
+- **Idle**: the app started directly, without WebDriver, and left alone for 90 seconds.
+- **Network**: the app's connections, watched for the whole run, the idle check included.
 
 For the chat in the container, the model must be in the container's volume once (otherwise that one check is skipped); `desktop/app-tests/README.md`, "Before a run", gives the commands.
 
