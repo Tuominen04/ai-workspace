@@ -248,6 +248,10 @@ function ProjectOverview({
         <dd>
           <ModelSetting project={p.name} model={p.model} platform={platform} onChanged={reload} />
         </dd>
+        <dt>Base</dt>
+        <dd>
+          <BaseSetting project={p.name} excluded={p.base_exclude} onChanged={reload} />
+        </dd>
         <dt>Created</dt>
         <dd>{dateText(p.created_at)}</dd>
         <dt>Knowledge</dt>
@@ -260,6 +264,62 @@ function ProjectOverview({
         <dd>{p.session_dir}</dd>
       </dl>
     </section>
+  );
+}
+
+/**
+ * Which Base folders the project's chats and search read (ADR-0023): one checkbox per folder,
+ * saved at once in the project's `project.toml` as `base_exclude`. Entries that are not a
+ * folder of Base (a file, or one written by hand) are listed and kept.
+ */
+function BaseSetting({
+  project,
+  excluded,
+  onChanged,
+}: {
+  project: string;
+  excluded: string[];
+  onChanged: () => void;
+}) {
+  const [folders] = useLoad(() => engine.workspace.baseFolders(), project);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<FailureInfo | null>(null);
+
+  async function toggle(folder: string, include: boolean) {
+    setBusy(true);
+    setFailure(null);
+    const next = include ? excluded.filter((entry) => entry !== folder) : [...excluded, folder];
+    try {
+      await engine.project.setBaseExclude(project, next);
+      onChanged();
+    } catch (thrown) {
+      setFailure(failureOf(thrown));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (folders.state === "loading") return <span className="muted">Loading…</span>;
+  if (folders.state === "failed") return <Failure message={folders.message} kind={folders.kind} />;
+  const others = excluded.filter((entry) => !folders.value.includes(entry));
+  return (
+    <fieldset className="base-folders" aria-label="Base folders this project reads">
+      {folders.value.length === 0 && <span className="muted">Base has no folders.</span>}
+      {folders.value.map((folder) => (
+        <label key={folder} className="row">
+          <input
+            type="checkbox"
+            checked={!excluded.includes(folder)}
+            disabled={busy}
+            onChange={(event) => void toggle(folder, event.target.checked)}
+          />
+          {folder}
+        </label>
+      ))}
+      {others.length > 0 && <p className="muted small">Also left out: {others.join(", ")}.</p>}
+      <p className="muted small">Unchecked folders are left out of this project's chats and search.</p>
+      {failure && <Failure message={failure.message} kind={failure.kind} />}
+    </fieldset>
   );
 }
 

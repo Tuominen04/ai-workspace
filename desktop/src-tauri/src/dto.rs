@@ -207,6 +207,8 @@ pub struct ProjectDetails {
     pub specs_dir: String,
     pub resources_dir: String,
     pub session_dir: String,
+    /// Folders or files under Base this project leaves out of its context and search.
+    pub base_exclude: Vec<String>,
 }
 
 impl ProjectDetails {
@@ -222,6 +224,7 @@ impl ProjectDetails {
             specs_dir: metadata.specs_dir.clone(),
             resources_dir: metadata.resources_dir.clone(),
             session_dir: metadata.session_dir.clone(),
+            base_exclude: metadata.base_exclude.clone(),
         }
     }
 }

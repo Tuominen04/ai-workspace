@@ -151,3 +151,84 @@ fn reading_a_folder_without_a_workspace_creates_nothing() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_project_can_leave_base_folders_out_of_its_context_and_search() {
+    use ai_workspace_core::context::build_context_snapshot;
+
+    let engine = test_engine("base-exclude");
+    engine.init().expect("init should succeed");
+    let fedora = engine.paths().base.join("Fedora");
+    std::fs::create_dir_all(&fedora).expect("Base/Fedora");
+    std::fs::write(
+        fedora.join("dnf.md"),
+        "# dnf\nFirewall packages for Fedora.\n",
+    )
+    .expect("note");
+    let common = engine.paths().base.join("Common");
+    std::fs::create_dir_all(&common).expect("Base/Common");
+    std::fs::write(common.join("fw.md"), "# Firewall basics\n").expect("note");
+
+    let router = engine
+        .create_project("Router", None)
+        .expect("project")
+        .project;
+    let other = engine
+        .create_project("Other", None)
+        .expect("project")
+        .project;
+    assert!(
+        engine
+            .base_folders()
+            .expect("folders")
+            .contains(&"Fedora".to_string())
+    );
+
+    let (_, metadata) = engine
+        .set_base_exclusions("router", &["Fedora/".to_string(), "Fedora".to_string()])
+        .expect("exclusions should be saved");
+    assert_eq!(
+        metadata.base_exclude,
+        ["Fedora"],
+        "stored once, without a trailing /"
+    );
+    let (_, reread) = engine.project_details("router").expect("details");
+    assert_eq!(reread.base_exclude, ["Fedora"]);
+
+    let found = |project: &str| {
+        engine
+            .search("firewall", Some(project), 20)
+            .expect("search")
+            .results
+            .iter()
+            .any(|result| result.path.ends_with("dnf.md"))
+    };
+    assert!(!found("router"), "the excluded folder is not searched");
+    assert!(found("other"), "other projects still see it");
+
+    let context =
+        build_context_snapshot(engine.paths(), Some(&router), Some("firewall")).expect("context");
+    assert!(!context.base_files.iter().any(|p| p.ends_with("dnf.md")));
+    assert!(context.base_files.iter().any(|p| p.ends_with("fw.md")));
+    let context =
+        build_context_snapshot(engine.paths(), Some(&other), Some("firewall")).expect("context");
+    assert!(context.base_files.iter().any(|p| p.ends_with("dnf.md")));
+
+    engine
+        .set_base_exclusions("router", &[])
+        .expect("clearing should work");
+    assert!(found("router"), "an empty list leaves nothing out");
+}
+
+#[test]
+fn base_exclusions_must_stay_inside_base() {
+    let engine = test_engine("base-exclude-bad");
+    engine.init().expect("init should succeed");
+    engine.create_project("Router", None).expect("project");
+    for bad in ["../Projects", "/etc", "", "C:\\Users", "Fedora/../.."] {
+        let result = engine.set_base_exclusions("router", &[bad.to_string()]);
+        assert!(result.is_err(), "'{bad}' should be refused");
+    }
+    let (_, metadata) = engine.project_details("router").expect("details");
+    assert!(metadata.base_exclude.is_empty(), "nothing was saved");
+}

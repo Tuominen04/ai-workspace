@@ -181,6 +181,21 @@ pub fn set_project_model(
     Ok(ProjectDetails::new(&project, &metadata))
 }
 
+/// Sets which Base folders or files a project leaves out (ADR-0023); empty leaves nothing out.
+pub fn set_base_exclusions(
+    engine: &Engine,
+    name: &str,
+    entries: &[String],
+) -> Outcome<ProjectDetails> {
+    let (project, metadata) = engine.set_base_exclusions(name, entries)?;
+    Ok(ProjectDetails::new(&project, &metadata))
+}
+
+/// The folders directly in Base, which a project can leave out.
+pub fn base_folders(engine: &Engine) -> Outcome<Vec<String>> {
+    Ok(engine.base_folders()?)
+}
+
 /// The models Ollama has installed, to suggest when choosing one. Empty when Ollama is not
 /// running or cannot be asked: the person can still type a name.
 pub fn installed_models() -> Vec<String> {
@@ -585,6 +600,20 @@ pub async fn project_set_model(
     model: Option<String>,
 ) -> Outcome<ProjectDetails> {
     set_project_model(&resolve(&choice)?, &name, model.as_deref())
+}
+
+#[tauri::command]
+pub async fn project_set_base_exclude(
+    choice: Choice<'_>,
+    name: String,
+    entries: Vec<String>,
+) -> Outcome<ProjectDetails> {
+    set_base_exclusions(&resolve(&choice)?, &name, &entries)
+}
+
+#[tauri::command]
+pub async fn workspace_base_folders(choice: Choice<'_>) -> Outcome<Vec<String>> {
+    base_folders(&resolve(&choice)?)
 }
 
 #[tauri::command]

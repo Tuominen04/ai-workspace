@@ -2,7 +2,8 @@ use crate::error::Result;
 use crate::paths::WorkspacePaths;
 use crate::search::{self, SourceKind};
 use crate::workspace::{
-    Project, active_temporary_paths, collect_markdown_files, looks_like_secret, scan_markdown_files,
+    Project, active_temporary_paths, collect_markdown_files, looks_like_secret,
+    project_base_exclusions, scan_markdown_files,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -314,8 +315,8 @@ pub struct ReadableSources {
     pub skipped: Vec<PathBuf>,
 }
 
-/// The one definition of what the model may read: Markdown in all of Base and, with a project,
-/// the whole project folder (its `Session/` folder as session sources), plus the project's
+/// The one definition of what the model may read: Markdown in all of Base (less what the
+/// project's `base_exclude` leaves out, ADR-0023) and, with a project, the whole project folder (its `Session/` folder as session sources), plus the project's
 /// active temporary grants, each a file or a folder. The secret block list applies to all of it;
 /// a grant inside Base or the project adds nothing new.
 pub fn readable_sources(
@@ -330,12 +331,21 @@ pub fn readable_sources(
         }
     };
 
+    let excluded: Vec<PathBuf> = project
+        .map(|project| project_base_exclusions(paths, project))
+        .unwrap_or_default()
+        .iter()
+        .map(|entry| entry.split('/').collect())
+        .collect();
     let base = paths.base_knowledge_path();
     let scan = scan_markdown_files(base, DEFAULT_SCOPE_DEPTH)?;
     readable
         .skipped
         .extend(scan.skipped.iter().map(|p| base.join(p)));
     for file in scan.files {
+        if excluded.iter().any(|entry| file.starts_with(entry)) {
+            continue;
+        }
         add(&mut readable, SourceKind::Base, base.join(file));
     }
 
