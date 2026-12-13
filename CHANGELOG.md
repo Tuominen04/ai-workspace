@@ -14,6 +14,9 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 - The user guide explains what to put in each project folder, that only Markdown is read,
   and that everything shares one context budget.
+- The documentation under `docs/` is brought up to date: verifying a download covers the
+  Windows setup `.exe`, the runtime and context-builder pages are finished, and two outdated
+  pages (`workspace.md`, `future.md`) are removed.
 
 ## [1.2.0] - 2026-12-07
 

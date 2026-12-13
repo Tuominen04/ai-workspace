@@ -32,13 +32,13 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
   the display name "<name> (Clone)" and opens it; the clone starts with no temporary grants,
   and an existing `<folder>-clone` is refused with "Already exists". **Delete…** asks first,
   then moves the project folder to the desktop Trash, where the Files app can restore it (GNOME
-  can empty the Trash after 30 days: Settings → Privacy & Security → File History & Trash). If
-  the Trash cannot take the folder, a second warning offers to erase it permanently; Cancel
+  can empty the Trash after 30 days: Settings → Privacy & Security → File History & Trash), or
+  on Windows to the Recycle Bin. If the Trash cannot take the folder, a second warning offers to erase it permanently; Cancel
   keeps it. An open chat session in the project is ended first.
 - **Validation** — a validation run, with how to clear each issue. Where the fix is to
   initialize the workspace, a button does it.
-- **Search** — ranked results from Base knowledge and the chosen project's Knowledge and
-  Session folders.
+- **Search** — ranked results from exactly what the model may read: Base, and with a project
+  chosen, the whole project folder and its temporary grants (ADR-0014).
 - **Chat** — a session in the chosen project: opening it grants the project's default
   permissions and builds the first context; each message rebuilds the context from what was
   asked; ending it revokes temporary permissions. Quitting the app ends an open session too.
@@ -84,8 +84,9 @@ The app finds the workspace as follows: `AI_WORKSPACE_HOME`, else `workspace_roo
 ## Installing
 
 Releases ship it as the `ai-workspace` package; see the [README](../README.md#install).
-It installs `/usr/bin/ai-workspace`, an **AI Workspace** entry in the applications menu,
-an icon and the two license texts. `dnf` pulls in WebKitGTK and GTK. On Windows the setup
+On Linux the `.rpm` and `.deb` install `/usr/bin/ai-workspace`, an **AI Workspace** entry in
+the applications menu, an icon and the two license texts; `dnf` or `apt` pulls in WebKitGTK and
+GTK. The AppImage carries what it needs and runs as a single file. On Windows the setup
 `.exe` installs `ai-workspace.exe` and the license texts in `%LOCALAPPDATA%\AI Workspace`, a
 Start menu entry and an entry under Settings → Apps; the window uses WebView2, part of
 Windows 11 (ADR-0020). The window's `additionalBrowserArgs` in `tauri.conf.json` keep

@@ -1,11 +1,31 @@
-TODO:
+# Context builder
 
-Esim:
+What the model is given with each message, built from the workspace's files. The model never
+reads files itself: the app reads them, within the permissions and a size budget, and sends the
+text with the message. The code is `crates/ai-workspace-core/src/context.rs`; search
+(`search.rs`) reads exactly the same files.
 
-Miten Base ja Project yhdistetään?
-Mitä ladataan aina?
-Mitä haetaan vain tarvittaessa?
-Miten vältetään liian suuret promptit?
+## What is read (ADR-0014)
+
+`context::readable_sources` defines it once, for both chat context and search:
+
+- Markdown in all of `Base/` and in the whole selected project folder
+  (`Knowledge/`, `Specs/`, `Resources/`, `Session/`, and the project's top
+  level), three levels deep;
+- the session's active temporary grants: a granted `.md` file, or the `.md`
+  files in a granted folder, two levels deep, shown as "Granted".
+
+The block list and the budget apply to all of it. A grant counts from the
+next message and stops counting when it is revoked or the session ends.
+
+## Which files come first
+
+The context is rebuilt for every message, from all readable files, ordered by how well they
+match what was asked (the same keyword scoring as **Search**). The first context, before
+anything is asked, is built the same way from the project's description. Without any text to
+match, the order is fixed: the project's files, then Base, then the project's `Session/`
+notes, then granted files. Nothing is loaded "always": a file is in the context only while it
+is among the most relevant ones that fit.
 
 ## Files that are never read (ADR-0012)
 
@@ -40,16 +60,3 @@ start: the newest message always goes, and the model never sees a reply without 
 The desktop chat says how many earlier exchanges are no longer seen. A reply that comes back
 empty (Ollama's answer when the window was full) is a failure with **Retry**, never an empty
 answer.
-
-## What is read (ADR-0014)
-
-`context::readable_sources` defines it once, for both chat context and search:
-
-- Markdown in all of `Base/` and in the whole selected project folder
-  (`Knowledge/`, `Specs/`, `Resources/`, `Session/`, and the project's top
-  level), three levels deep;
-- the session's active temporary grants: a granted `.md` file, or the `.md`
-  files in a granted folder, two levels deep, shown as "Granted".
-
-The block list and the budget apply to all of it. A grant counts from the
-next message and stops counting when it is revoked or the session ends.
