@@ -93,8 +93,9 @@ Two things follow from how the model reads them:
 
 - **Only `.md` files count.** PDFs, Word files, images and plain `.txt` are ignored; convert
   what you want the model to read to Markdown.
-- **Everything shares one context budget.** Base, the project and granted notes compete for
-  the same room, and a note that does not fit is cut. Keep `Base` short, and keep `Resources`
+- **Everything shares one context budget.** The project's notes are taken first, `README.md`
+  and `Knowledge` ahead of the rest; Base and granted notes get the room that is left, and a
+  note that does not fit is cut. Keep `Base` short, and keep `Resources`
   to the excerpts you need rather than whole manuals.
 
 ## Models
@@ -259,8 +260,10 @@ anything with `password`, `secret` or `token` in its name, key files such as `id
 skipped by mistake.
 
 How much fits depends on the context window the chat runs the model with: 32,768 tokens, or
-less if the model supports less (see [Models](#models)). The context list shows it. The most
-relevant notes for your question come first; a note that does not fit whole is cut and marked.
+less if the model supports less (see [Models](#models)). The context list shows it. The project
+comes first: its `README.md`, then `Knowledge`, then the rest of the project, then `Session`
+notes, and only then `Base` and granted notes. Within each, the notes most relevant to your
+question come first; a note that does not fit whole is cut and marked.
 If a reply stops because the window filled up, the chat keeps it and says it was cut off.
 
 The conversation itself is sent with every message too. When a long chat no longer fits, the
