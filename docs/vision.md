@@ -5,7 +5,11 @@ the background for anyone changing the project; the [README](../README.md) is fo
 it. What is planned next is in [ROADMAP.md](../ROADMAP.md); how the code is built is in
 [ARCHITECTURE.md](../ARCHITECTURE.md).
 
-> **Vision:** A local-first AI workspace manager for Fedora that provides isolated, project-aware AI workspaces while keeping the user in complete control of data, permissions, and execution.
+The phases below are the original plan, kept as it was written. Some choices changed since:
+the interface is a Tauri desktop app (ADR-0009), there is no separate web UI, and the app runs
+on Linux and Windows (ADR-0020). [DECISIONS.md](../DECISIONS.md) records each change.
+
+> **Vision:** A local-first AI workspace manager for Linux (first Fedora) and Windows that provides isolated, project-aware AI workspaces while keeping the user in complete control of data, permissions, and execution.
 
 ---
 

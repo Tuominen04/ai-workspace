@@ -39,19 +39,20 @@ install it; download it again.
 
 From 1.0.1, each package comes with signed build provenance: a statement, signed through
 Sigstore, that the file was built by this repository's release workflow from the tag's commit.
-With the GitHub command-line tool (`sudo dnf install gh`, then `gh auth login`):
+With the GitHub command-line tool (`sudo dnf install gh` on Fedora, `sudo apt install gh` on
+Ubuntu and Debian, `winget install GitHub.cli` on Windows; then `gh auth login`):
 
 ```bash
 gh attestation verify <file> --repo Tuominen04/ai-workspace
 ```
 
-with `<file>` the `.rpm`, `.deb` or AppImage you downloaded (install `gh` with `sudo apt
-install gh` on Ubuntu and Debian).
+with `<file>` the `.rpm`, `.deb`, AppImage or setup `.exe` you downloaded (the `.exe` from
+1.2).
 
 It ends with `Verification succeeded!` for a genuine package. The same signed statement is
 attached to the release: as `ai-workspace-<version>.x86_64.rpm.sigstore.json` up to 1.0.1, and
-from 1.1 as `ai-workspace-<version>.sigstore.json`, one statement covering the `.rpm`, the
-`.deb` and the AppImage. Pass it with `--bundle` to check against that file instead of
+from 1.1 as `ai-workspace-<version>.sigstore.json`, one statement covering every package of
+the release (the `.rpm`, the `.deb` and the AppImage, and from 1.2 the setup `.exe`). Pass it with `--bundle` to check against that file instead of
 GitHub's copy.
 
 ## Cutting a release
