@@ -283,7 +283,7 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
             });
           }
           const text = message.includes("rules")
-            ? "## My Rules (short version)\n\n1. **Exact Fedora commands** – `dnf`, `systemctl`, `firewall-cmd`. Each one gets a one-line explanation.\n2. **Warn before destructive actions** – back up first, here's how to undo.\n3. **Smallest fix wins** – I won't suggest `setenforce 0`.\n\n---\n\n### What I *can't* do\n\n- See your filesystem, processes, or network.\n- Run commands for you.\n\nReady when you are. Paste a config, a `journalctl` snippet or an `ss -tlnp` dump."
+            ? "## My Rules (short version)\n\n1. **Exact Fedora commands** – `dnf`, `systemctl`, `firewall-cmd`. Each one gets a one-line explanation.\n2. **Warn before destructive actions** – back up first, here's how to undo.\n3. **Smallest fix wins** – I won't suggest `setenforce 0`.\n\n---\n\n### What I *can't* do\n\n- See your filesystem, processes, or network.\n- Run commands for you.\n\nA rule of thumb: backup $\\rightarrow$ change $\\rightarrow$ verify. A spare disk costs $5 to $10 a month.\n\n$$\nx^2 + y^2 = z^2\n$$\n\nReady when you are. Paste a config, a `journalctl` snippet or an `ss -tlnp` dump."
             : `You asked: ${message}`;
           // Streamed in a few pieces, as Ollama does; slower for "slowly" so a check can watch.
           const size = Math.ceil(text.length / 4);

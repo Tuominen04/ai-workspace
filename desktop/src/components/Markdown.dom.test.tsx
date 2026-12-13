@@ -36,4 +36,34 @@ describe("Markdown replies", () => {
     expect(out).toContain("Fedora docs (https://docs.fedoraproject.org)");
     expect(out).toContain("[image: diagram]");
   });
+
+  it("typesets inline and block math", () => {
+    const inline = html("A $\\rightarrow$ B");
+    expect(inline).toContain('class="katex"');
+    expect(inline).toContain("→");
+    expect(inline).not.toContain("$");
+
+    const block = html("$$\nx^2 + y^2\n$$");
+    expect(block).toContain("katex-display");
+  });
+
+  it("leaves dollar amounts as text", () => {
+    for (const text of ["It costs $5 and $10 later.", "Price $5, tax $1.", "Between $5 and $ 10"]) {
+      const out = html(text);
+      expect(out).not.toContain("katex");
+      expect(out).toContain("$5");
+    }
+  });
+
+  it("shows LaTeX it cannot read as written, without failing", () => {
+    const out = html("Broken $\\frac{1$ here");
+    expect(out).toContain("katex-error");
+    expect(out).toContain("\\frac{1");
+  });
+
+  it("does not let math add a link", () => {
+    const out = html("$\\href{https://example.com}{x}$");
+    expect(out).not.toContain("<a ");
+    expect(out).not.toContain('href="https://example.com"');
+  });
 });
