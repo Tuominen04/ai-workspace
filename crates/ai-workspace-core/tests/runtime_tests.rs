@@ -1,17 +1,24 @@
 use ai_workspace_core::error::AppError;
-use ai_workspace_core::runtime::{ChatMessage, RuntimeManager, ollama_answers_at};
+use ai_workspace_core::runtime::{ChatMessage, ChatOptions, RuntimeManager, ollama_answers_at};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::thread;
 
 fn spawn_mock_server(response: String) -> String {
+    spawn_recording_mock_server(response).0
+}
+
+/// Like [`spawn_mock_server`], also handing over the request it received, as text.
+fn spawn_recording_mock_server(response: String) -> (String, std::sync::mpsc::Receiver<String>) {
+    let (sender, receiver) = std::sync::mpsc::channel();
     let listener = TcpListener::bind("127.0.0.1:0").expect("mock listener should bind");
     let addr = listener
         .local_addr()
         .expect("mock listener should have a local addr");
     thread::spawn(move || {
         if let Ok((mut stream, _)) = listener.accept() {
-            read_request(&mut stream);
+            let request = read_request(&mut stream);
+            let _ = sender.send(String::from_utf8_lossy(&request).to_string());
             let _ = stream.write_all(response.as_bytes());
             // Close the sending side and let the client finish, rather than dropping a socket
             // with unread data: Windows answers that with a reset, which the client sees as a
@@ -20,19 +27,19 @@ fn spawn_mock_server(response: String) -> String {
             let _ = stream.read(&mut [0u8; 1024]);
         }
     });
-    format!("http://{addr}")
+    (format!("http://{addr}"), receiver)
 }
 
 /// Reads a whole HTTP request: the headers, then `Content-Length` bytes of body.
-fn read_request(stream: &mut std::net::TcpStream) {
+fn read_request(stream: &mut std::net::TcpStream) -> Vec<u8> {
     let mut request = Vec::new();
     let mut buffer = [0u8; 4096];
     loop {
         let Ok(read) = stream.read(&mut buffer) else {
-            return;
+            return request;
         };
         if read == 0 {
-            return;
+            return request;
         }
         request.extend_from_slice(&buffer[..read]);
         let Some(end) = request.windows(4).position(|w| w == b"\r\n\r\n") else {
@@ -45,7 +52,7 @@ fn read_request(stream: &mut std::net::TcpStream) {
             .and_then(|value| value.trim().parse::<usize>().ok())
             .unwrap_or(0);
         if request.len() >= end + 4 + length {
-            return;
+            return request;
         }
     }
 }
@@ -164,6 +171,73 @@ fn show_model_reads_the_models_instructions_and_context_window() {
         Some("You are a security advisor.\nNever weaken a firewall.")
     );
     assert_eq!(info.num_ctx, Some(8192));
+    assert_eq!(info.max_window, None, "no model_info was sent");
+}
+
+#[test]
+fn show_model_reads_the_models_largest_window_from_model_info() {
+    let body = r#"{"parameters":"temperature 0.3","model_info":{"general.architecture":"gemma3","gemma3.context_length":131072,"gemma3.embedding_length":5376}}"#;
+    let base_url = spawn_mock_server(ok_json(body));
+    let info = RuntimeManager::new()
+        .show_model(&base_url, "big")
+        .expect("show should succeed");
+    assert_eq!(info.max_window, Some(131_072));
+    assert_eq!(info.num_ctx, None);
+}
+
+#[test]
+fn a_chat_sends_the_window_as_num_ctx() {
+    let (base_url, request) = spawn_recording_mock_server(ndjson(&[
+        r#"{"message":{"role":"assistant","content":"ok"},"done":true,"done_reason":"stop"}"#,
+    ]));
+    let reply = RuntimeManager::new()
+        .stream_chat(
+            &base_url,
+            "big",
+            &[ChatMessage::user("hi".to_string())],
+            ChatOptions {
+                num_ctx: Some(32_768),
+            },
+            &mut |_| {},
+        )
+        .expect("the chat should succeed");
+    assert!(!reply.cut_off);
+    let request = request.recv().expect("the request should be recorded");
+    assert!(
+        request.contains(r#""options":{"num_ctx":32768}"#),
+        "{request}"
+    );
+}
+
+#[test]
+fn a_chat_without_a_window_sends_no_options() {
+    let (base_url, request) = spawn_recording_mock_server(ndjson(&[
+        r#"{"message":{"role":"assistant","content":"ok"},"done":true}"#,
+    ]));
+    RuntimeManager::new()
+        .send_chat_message(&base_url, "big", &[ChatMessage::user("hi".to_string())])
+        .expect("the chat should succeed");
+    let request = request.recv().expect("the request should be recorded");
+    assert!(!request.contains("options"), "{request}");
+}
+
+#[test]
+fn a_reply_stopped_by_a_full_window_keeps_its_text_and_says_so() {
+    let base_url = spawn_mock_server(ndjson(&[
+        r#"{"message":{"role":"assistant","content":"The first half of an"},"done":false}"#,
+        r#"{"message":{"role":"assistant","content":""},"done":true,"done_reason":"length"}"#,
+    ]));
+    let reply = RuntimeManager::new()
+        .stream_chat(
+            &base_url,
+            "big",
+            &[ChatMessage::user("hi".to_string())],
+            ChatOptions::default(),
+            &mut |_| {},
+        )
+        .expect("a cut-off reply is still a reply");
+    assert_eq!(reply.message.content, "The first half of an");
+    assert!(reply.cut_off);
 }
 
 #[test]

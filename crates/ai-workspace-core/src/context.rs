@@ -58,7 +58,7 @@ impl std::fmt::Display for ContextBudget {
         match self.window_tokens {
             Some(tokens) => write!(
                 f,
-                "{} bytes of workspace text, from the model's {tokens}-token window",
+                "{} bytes of workspace text, from the chat's {tokens}-token window",
                 self.max_bytes
             ),
             None => write!(

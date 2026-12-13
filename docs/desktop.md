@@ -51,7 +51,7 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
   Modelfile with a `SYSTEM` prompt, such as a security advisor, keeps those rules, and the
   workspace context follows them (ADR-0012). Files whose names look like secrets (such as
   `wifi-password.md` or anything in a `secrets/` folder) are never read; the context list shows
-  them under "Skipped". The context list also shows how much text fits (from the model's
+  them under "Skipped". The context list also shows how much text fits (from the chat's
   context window) and any file that was cut to fit, which the model sees marked as truncated.
   **End session** after at least one answer offers a note for next time: **Draft a note** asks
   the model for a short Markdown summary, which you can edit, then **Save note and end** writes

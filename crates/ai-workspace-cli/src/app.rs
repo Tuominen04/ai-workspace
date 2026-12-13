@@ -212,7 +212,7 @@ fn run_session(engine: &Engine) -> Result<()> {
         // same way `exit` does.
         while let Ok(Some(message)) = ui::prompt_for_chat_message() {
             match session.send(&message) {
-                Ok(reply) => ui::render_ai_response(&reply),
+                Ok(reply) => ui::render_ai_response(&reply, session.last_reply_cut_off()),
                 Err(error) => ui::render_chat_error(&error.to_string()),
             }
         }

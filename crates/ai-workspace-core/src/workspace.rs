@@ -25,6 +25,10 @@ pub struct ProjectMetadata {
     pub session_dir: String,
     #[serde(default)]
     pub model: Option<String>,
+    /// The context window to run the project's chats with, in tokens (ADR-0023); the model's
+    /// own setting or 32768 if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<u32>,
 }
 
 pub fn resolve_model(config: &WorkspaceConfig, metadata: &ProjectMetadata) -> String {
@@ -494,6 +498,7 @@ pub fn create_project(
             resources_dir: "Resources".to_string(),
             session_dir: "Session".to_string(),
             model: None,
+            context_window: None,
         };
 
         save_project_metadata(paths, &project_root, config.metadata_filename(), &metadata)?;

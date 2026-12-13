@@ -85,6 +85,7 @@ specs_dir = "Specs"
 resources_dir = "Resources"
 session_dir = "Session"
 model = "qwen3:8b"                 # optional; the workspace default_model if missing
+context_window = 8192              # optional, tokens (ADR-0023); the Modelfile's num_ctx or 32768 if missing
 ```
 
 ## Projects/&lt;project&gt;/Session/permissions.toml

@@ -406,6 +406,7 @@ pub fn session_send(
     Ok(ChatReply {
         text,
         left_out_exchanges: u32::try_from(session.left_out_exchanges()).unwrap_or(u32::MAX),
+        cut_off: session.last_reply_cut_off(),
         session: SessionInfo::new(&session.summary()),
     })
 }

@@ -37,13 +37,20 @@ entered at all. A session lists what it skipped (the CLI's summary, the
 desktop chat's context list), so nothing disappears silently. The rule lives
 in `looks_like_secret` in `workspace.rs`.
 
-## How much fits (ADR-0012)
+## How much fits (ADR-0012, ADR-0023)
 
-A chat session sizes its context from the model's context window (`num_ctx`,
-reported by Ollama): workspace text gets 1.5 bytes per window token, minus the
-model's own instructions, and up to one source per 1,500 bytes (between 8 and
-32). An 8,192-token model gets about 12 kB, a 32,768-token model about 48 kB.
-When the window is unknown, the fixed 12,000 bytes and 8 sources apply.
+A chat session chooses its context window and sends it to Ollama as
+`options.num_ctx` with every request, so Ollama really runs the model with it
+(without it, Ollama uses its own default, 4k tokens below 24 GiB of VRAM). The
+window is the project's `context_window` in `project.toml`, else the model's
+Modelfile `num_ctx`, else 32,768 tokens; at least 2,048 and never more than the
+model's maximum, which Ollama reports as `<arch>.context_length` in `/api/show`.
+
+Workspace text gets 1.5 bytes per window token, minus the model's own
+instructions, and up to one source per 1,500 bytes (between 8 and 32). An
+8,192-token window gets about 12 kB, a 32,768-token window about 48 kB. When
+Ollama cannot describe the model, the window is unknown: no window is sent and
+the fixed 12,000 bytes and 8 sources apply.
 
 Sources are taken in relevance order while they fit. The first one that does
 not fit is cut at a line break, if at least 512 bytes of it fit, and the text
@@ -57,6 +64,8 @@ Each message also sends the conversation so far, after the workspace text. It ge
 quarter of the model's window (one byte per `num_ctx` token; 10,000 bytes when the window is
 unknown), leaving room for a long reply even with dense text. When it no longer fits, whole exchanges are left out from the
 start: the newest message always goes, and the model never sees a reply without its question.
-The desktop chat says how many earlier exchanges are no longer seen. A reply that comes back
+The desktop chat says how many earlier exchanges are no longer seen. A reply that stops
+because the window filled up (`done_reason` `length`) keeps its text, and both front ends add a
+note that it was cut off. A reply that comes back
 empty (Ollama's answer when the window was full) is a failure with **Retry**, never an empty
 answer.
