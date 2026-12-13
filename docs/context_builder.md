@@ -52,7 +52,10 @@ instructions, and up to one source per 1,500 bytes (between 8 and 32). An
 Ollama cannot describe the model, the window is unknown: no window is sent and
 the fixed 12,000 bytes and 8 sources apply.
 
-Sources are taken in relevance order while they fit. The first one that does
+Sources are taken in tiers (ADR-0023): the project's `README.md`, its
+`Knowledge/`, the rest of the project, its `Session/` notes, Base, then granted
+files. Within a tier, relevance to the message decides the order (path order
+without a query). They are taken while they fit. The first one that does
 not fit is cut at a line break, if at least 512 bytes of it fit, and the text
 says so: `[truncated: N of M bytes shown]`. Smaller files later in the order can
 still fit whole. Sessions show the budget and any cut file (the CLI summary,

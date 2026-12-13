@@ -880,7 +880,7 @@ missing from the context.
    no window, as before.
 2. **A cut-off reply says so.** A reply that ends because the window is full (`done_reason`
    `length`) keeps its text and is marked; both front ends show a note under it.
-3. **The project before Base.** The context is filled in tiers: the project's README and
+3. **The project before Base.** The context is filled in tiers: the project's README, then
    `Knowledge/`, the rest of the project, its `Session/` notes, Base, then granted files.
    Keyword relevance orders notes within a tier only.
 4. **Base can be narrowed per project.** `base_exclude` in `project.toml` lists folders or

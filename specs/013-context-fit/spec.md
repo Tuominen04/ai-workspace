@@ -39,7 +39,7 @@ The project's own notes reach the model before Base notes, with the project's RE
 
 **Acceptance Scenarios**:
 
-1. **Given** a question, **When** the context is built, **Then** sources are taken in tiers: the project's `README.md` and `Knowledge/`, then the rest of the project, then its `Session/` notes, then Base, then granted files; keyword relevance orders the notes within each tier.
+1. **Given** a question, **When** the context is built, **Then** sources are taken in tiers: the project's `README.md`, then its `Knowledge/`, then the rest of the project, then its `Session/` notes, then Base, then granted files; keyword relevance orders the notes within each tier.
 2. **Given** the budget runs out, **When** a note does not fit, **Then** it is cut or left out as before (ADR-0012), so it is Base that is cut first.
 3. **Given** a project with no README and an empty `Knowledge/`, **When** the context is built, **Then** the other tiers follow in order, nothing fails.
 
