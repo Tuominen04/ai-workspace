@@ -12,6 +12,11 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ### Changed
 
+- Chats run the model with a 32,768-token context window (or the model's largest, if smaller)
+  and tell Ollama so; before, Ollama used its own small default and long replies stopped
+  halfway. A project can set its own with `context_window` in `project.toml`.
+- A reply that stops because the model's context window filled up now says so in the chat.
+
 - The user guide explains what to put in each project folder, that only Markdown is read,
   and that everything shares one context budget.
 - The documentation under `docs/` is brought up to date: verifying a download covers the

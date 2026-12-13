@@ -294,6 +294,8 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           return stream(onPiece, pieces, message.includes("slowly") ? 300 : 30).then((reply) => ({
             text: reply,
             left_out_exchanges: window.__leftOut ?? 0,
+            // "cut short" stands for a reply that stopped because the window was full.
+            cut_off: message.includes("cut short"),
             session,
           }));
         },

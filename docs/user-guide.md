@@ -114,6 +114,12 @@ ollama pull qwen3:8b
 - **The workspace default:** shown in **Configuration**, set as `default_model` in
   `Config/workspace.toml`.
 
+**Context window.** Each chat asks Ollama to run the model with a 32,768-token window, or the
+model's largest window if that is smaller. A model whose Modelfile sets `num_ctx` gets that
+instead. A larger window needs more memory: if a model no longer loads or gets slow, set a
+smaller one for the project in its `project.toml`, for example `context_window = 8192` (or a
+larger one, up to what the model supports).
+
 A model you built with your own instructions (an Ollama Modelfile with a `SYSTEM` prompt, such
 as a security advisor) keeps them: the chat shows "the model's own instructions are kept", and
 your notes are added after its rules. See Ollama's
@@ -252,8 +258,10 @@ anything with `password`, `secret` or `token` in its name, key files such as `id
 `*.pem`, `.env` files, and anything in a folder with such a name. Rename a note if it is
 skipped by mistake.
 
-How much fits depends on the model's context window. The most relevant notes for your question
-come first; a note that does not fit whole is cut and marked.
+How much fits depends on the context window the chat runs the model with: 32,768 tokens, or
+less if the model supports less (see [Models](#models)). The context list shows it. The most
+relevant notes for your question come first; a note that does not fit whole is cut and marked.
+If a reply stops because the window filled up, the chat keeps it and says it was cut off.
 
 The conversation itself is sent with every message too. When a long chat no longer fits, the
 model gets the latest messages and the oldest ones are left out; the chat says so when that

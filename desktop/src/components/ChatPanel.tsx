@@ -201,6 +201,15 @@ export function ChatPanel({
         setStreaming((sofar) => (sofar ?? "") + piece),
       );
       setLines((all) => [...all, { who: "ai", text: reply.text }]);
+      if (reply.cut_off) {
+        setLines((all) => [
+          ...all,
+          {
+            who: "note",
+            text: "The reply was cut off: the model's context window was full.",
+          },
+        ]);
+      }
       // The context list shows what the model was given with this message (a new grant too).
       onSession(reply.session);
       // Say so once each time the model's view of the conversation shrinks.

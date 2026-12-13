@@ -440,6 +440,8 @@ pub struct ChatReply {
     pub text: String,
     /// Earlier exchanges the model no longer sees because the conversation outgrew its window.
     pub left_out_exchanges: u32,
+    /// `true` when the reply stopped mid-answer because the model's window was full.
+    pub cut_off: bool,
     /// The session as it is now: its context list is the one the model was given with this
     /// message, so a grant made during the session shows up.
     pub session: SessionInfo,
