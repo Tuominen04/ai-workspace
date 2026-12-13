@@ -11,6 +11,7 @@ places where Windows differs are listed under [On Windows](#on-windows).
 - [The workspace](#the-workspace)
 - [The window](#the-window)
 - [Projects](#projects)
+  - [What goes where](#what-goes-where)
 - [Models](#models)
 - [Running Ollama in Podman](#running-ollama-in-podman)
 - [Chat](#chat)
@@ -35,11 +36,11 @@ you press **Initialize the workspace** (it offers that the first time):
 ├── Base/        notes every project shares (about you, your systems, your habits)
 ├── Projects/    one folder per project
 │   ├── home-lab/
-│   │   ├── Knowledge/   notes about the project
-│   │   ├── Specs/       plans and requirements
-│   │   ├── Resources/   reference material
-│   │   ├── Session/     notes saved after chats
-│   │   ├── README.md    the project's description
+│   │   ├── Knowledge/   your notes, decisions and how-tos for the project
+│   │   ├── Specs/       plans and requirements for work in progress
+│   │   ├── Resources/   reference material, as Markdown excerpts
+│   │   ├── Session/     kept by the app: chat notes and permissions
+│   │   ├── README.md    the project's description and goal
 │   │   └── project.toml its name, description and model
 │   └── Archive/  archived projects
 ├── Config/      workspace.toml: the default model and new-project folders
@@ -72,7 +73,29 @@ the folder: "Home Lab" is `Projects/home-lab`. Names may use letters, digits, sp
 `_`; a few are reserved (`Base`, `Projects`, `Cache`, `Logs`, `Config`, `Archive`).
 
 Put Markdown notes (`.md`) anywhere in the project folder. Subfolders are fine, up to three
-levels deep.
+levels deep: `Knowledge/router/notes.md` is read, a folder below `router/` is not.
+
+### What goes where
+
+The model reads every folder the same way (see [What the model reads](#what-the-model-reads)),
+so the names are there to keep your notes in order. This layout works well:
+
+| Where | What to put there |
+|---|---|
+| `Base/` | Short facts every project needs: about you, your systems, your habits. |
+| `README.md` | One paragraph on what the project is and its goal. The app writes it from the description you give. |
+| `Knowledge/` | Your own notes, decisions and how-tos. The heart of what the model knows about the project. |
+| `Specs/` | Plans and requirements for work in progress. |
+| `Resources/` | Reference material you copied in, such as excerpts of documentation or a config file, saved as `.md`. |
+| `Session/` | Leave it to the app: it saves chat notes and the chat's permissions (`permissions.toml`) here. |
+
+Two things follow from how the model reads them:
+
+- **Only `.md` files count.** PDFs, Word files, images and plain `.txt` are ignored; convert
+  what you want the model to read to Markdown.
+- **Everything shares one context budget.** Base, the project and granted notes compete for
+  the same room, and a note that does not fit is cut. Keep `Base` short, and keep `Resources`
+  to the excerpts you need rather than whole manuals.
 
 ## Models
 
@@ -220,7 +243,8 @@ Ending a chat also ends any temporary permissions you gave during it.
 
 The model never opens files itself; AI Workspace gives it a selection with each message:
 
-- Markdown notes in `Base` and in the selected project (its whole folder);
+- Markdown notes in `Base` and in the selected project (its whole folder: `Knowledge`,
+  `Specs`, `Resources`, `Session` and the top level alike), up to three levels deep;
 - notes you granted for this chat (see [Permissions](#permissions)).
 
 Only `.md` files are read. Names that look like secrets are never read, even when granted:
