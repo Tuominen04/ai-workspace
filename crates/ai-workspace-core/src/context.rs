@@ -155,7 +155,7 @@ pub fn build_context_snapshot_within(
         .map(|(kind, path)| (kind.as_str().to_string(), path))
         .collect();
 
-    let ordered_sources: Vec<(String, PathBuf)> = match query {
+    let mut ordered_sources: Vec<(String, PathBuf)> = match query {
         Some(text) => {
             let candidates: Vec<search::SearchCandidate> = all_sources
                 .iter()
@@ -172,21 +172,13 @@ pub fn build_context_snapshot_within(
         }
         None => {
             let mut sources = all_sources;
-            sources.sort_by(|left, right| {
-                let rank = |kind: &str| match kind {
-                    "project" => 0,
-                    "base" => 1,
-                    "session" => 2,
-                    "granted" => 3,
-                    _ => 4,
-                };
-                rank(left.0.as_str())
-                    .cmp(&rank(right.0.as_str()))
-                    .then_with(|| left.1.cmp(&right.1))
-            });
+            sources.sort_by(|left, right| left.1.cmp(&right.1));
             sources
         }
     };
+    // The project first (ADR-0023): a stable sort by tier keeps the relevance (or path) order
+    // within each tier.
+    ordered_sources.sort_by_key(|(kind, path)| source_tier(kind, path, project));
 
     let mut selected_sources = Vec::new();
     let mut assembled_content = String::new();
@@ -266,6 +258,36 @@ pub fn build_context_snapshot_within(
         truncated_files,
         budget,
     })
+}
+
+/// The folder of a project's own knowledge, taken first with its README (ADR-0023).
+const KNOWLEDGE_DIR: &str = "Knowledge";
+
+/// Where a source comes in the context (ADR-0023): the project's `README.md` (0), its
+/// `Knowledge/` (1), the rest of the project (2), its `Session/` notes (3), Base (4), granted
+/// files (5).
+fn source_tier(kind: &str, path: &Path, project: Option<&Project>) -> u8 {
+    match kind {
+        "project" => {
+            let Some(project) = project else {
+                return 2;
+            };
+            let is_readme = path.parent() == Some(project.path.as_path())
+                && path
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("README.md"));
+            if is_readme {
+                0
+            } else if path.starts_with(project.path.join(KNOWLEDGE_DIR)) {
+                1
+            } else {
+                2
+            }
+        }
+        "session" => 3,
+        "base" => 4,
+        _ => 5,
+    }
 }
 
 fn source_kind_from_tag(kind: &str) -> SourceKind {

@@ -22,6 +22,8 @@ bump pull request renames that section to the new version (see `docs/release.md`
   and tell Ollama so; before, Ollama used its own small default and long replies stopped
   halfway. A project can set its own with `context_window` in `project.toml`.
 - A reply that stops because the model's context window filled up now says so in the chat.
+- The project's own notes reach the model first: its README, then `Knowledge`, the rest of the
+  project and `Session` notes, and only then `Base` and granted notes.
 
 - The user guide explains what to put in each project folder, that only Markdown is read,
   and that everything shares one context budget.
