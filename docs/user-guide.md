@@ -95,7 +95,12 @@ Two things follow from how the model reads them:
   what you want the model to read to Markdown.
 - **Everything shares one context budget.** The project's notes are taken first, `README.md`
   and `Knowledge` ahead of the rest; Base and granted notes get the room that is left, and a
-  note that does not fit is cut. Keep `Base` short, and keep `Resources`
+  note that does not fit is cut.
+- **Leave out the Base notes a project doesn't need.** On the project's **Overview**, next to
+  **Base**, **Manage…** shows Base as a tree of folders and notes. Uncheck a whole folder or
+  single notes, then **Save**: the project's chats and search no longer read them, while other
+  projects still do. It is saved as `base_exclude` in the project's `project.toml`, for example
+  `base_exclude = ["Fedora", "Identity/old.md"]`. Keep `Base` short, and keep `Resources`
   to the excerpts you need rather than whole manuals.
 
 ## Models

@@ -56,8 +56,8 @@ A project can leave out Base folders or notes that do not apply to it, so they n
 **Acceptance Scenarios**:
 
 1. **Given** `base_exclude` lists paths relative to `Base/` (a folder or a file), **When** the project's context or search is built, **Then** nothing under those paths is read.
-2. **Given** the Overview tab of a project, **When** the person turns a Base folder off or on, **Then** `base_exclude` in `project.toml` is updated, and the next message uses it.
-3. **Given** an entry that names nothing in Base, **When** the context is built, **Then** it is ignored, and validation reports a warning, never a blocking error.
+2. **Given** the Overview tab of a project, **When** the person opens **Manage…** next to Base, **Then** a dialog over the blurred window, with focus inside it, shows Base as a tree of folders and Markdown notes, each with a checkbox (a folder partly left out shows as mixed); **Save** writes `base_exclude` in `project.toml` (a folder whose notes are all left out as one entry), and the next message uses it; **Cancel** or Escape changes nothing.
+3. **Given** an entry that names nothing in Base, **When** the context is built, **Then** it leaves nothing out and nothing fails; an entry outside Base (absolute, or with `..`) is refused when saved.
 4. **Given** a `project.toml` written by 1.0 (no `base_exclude`), **When** it is read, **Then** nothing is left out.
 
 ### Edge Cases

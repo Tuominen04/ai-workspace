@@ -907,3 +907,64 @@ button.quiet.danger {
 .help-text ul {
   margin: 4px 0;
 }
+
+/* The Base notes dialog (ADR-0023): the window behind is blurred, the tree scrolls. */
+.overlay.blurred {
+  backdrop-filter: blur(4px);
+}
+
+.dialog.wide {
+  width: min(620px, 100%);
+  max-height: 75vh;
+}
+
+.base-tree,
+.base-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.base-tree {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.base-tree ul {
+  padding-left: 22px;
+}
+
+.base-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.base-row label,
+label.base-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.base-row.file {
+  padding-left: 24px;
+}
+
+.tree-toggle {
+  width: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.folder-name {
+  font-weight: 600;
+}

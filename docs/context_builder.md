@@ -52,6 +52,9 @@ instructions, and up to one source per 1,500 bytes (between 8 and 32). An
 Ollama cannot describe the model, the window is unknown: no window is sent and
 the fixed 12,000 bytes and 8 sources apply.
 
+A project's `base_exclude` (in `project.toml`) leaves Base folders or files out
+of its context and search: `readable_sources` drops them, so both agree.
+
 Sources are taken in tiers (ADR-0023): the project's `README.md`, its
 `Knowledge/`, the rest of the project, its `Session/` notes, Base, then granted
 files. Within a tier, relevance to the message decides the order (path order

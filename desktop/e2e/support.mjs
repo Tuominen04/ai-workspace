@@ -41,6 +41,7 @@ export const FIXTURE = {
       specs_dir: "Specs",
       resources_dir: "Resources",
       session_dir: "Session",
+      base_exclude: [],
     },
   },
   validation: {
@@ -240,6 +241,19 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           return fixture.details[slug];
         },
         models_installed: () => ["qwen3.6:latest", "sec:latest"],
+        workspace_base_files: () => [
+          "Common/conventions.md",
+          "Development/rust.md",
+          "Fedora/dnf.md",
+          "Fedora/old/f39.md",
+          "Fedora/selinux.md",
+          "Identity/about-me.md",
+          "Linux/systemd.md",
+        ],
+        project_set_base_exclude: ({ name, entries }) => {
+          fixture.details[name] = { ...fixture.details[name], base_exclude: entries };
+          return fixture.details[name];
+        },
         project_set_model: ({ name, model }) => {
           if (model && /\s/.test(model))
             return Promise.reject({ kind: "InvalidModelName", message: `invalid model name '${model}'` });
