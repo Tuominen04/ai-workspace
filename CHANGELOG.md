@@ -10,6 +10,12 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Changed
+
+- A chat reply that stops arriving for five minutes now fails with "Ollama sent nothing for 300
+  seconds" rather than a bare timeout error. Under the hood the app moved to version 3 of its
+  HTTP client, ureq (issue #63).
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

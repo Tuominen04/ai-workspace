@@ -501,6 +501,11 @@ non-streaming choice.
   that ends without `done`, fails the request; the half-written text is
   discarded and the message is dropped from the history, as before, so the
   person can retry it.
+- **The wait for each piece is the HTTP client's per-read timeout.** Since the
+  move to ureq 3 (issue #63) it is `timeout_per_read` (added in ureq 3.5),
+  which restarts with every read from the connection; ureq 3's body timeout
+  covers the whole answer and is left unset. A stalled stream fails with
+  "Ollama sent nothing for 300 seconds".
 
 Reason
 
