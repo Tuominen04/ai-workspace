@@ -555,11 +555,12 @@ button:focus-visible {
   margin: 3px 0;
 }
 
+/* Inline code as a filled, rounded chip, readable on the reply bubble in both themes. */
 .markdown code {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0 4px;
+  background: rgba(127, 135, 150, 0.18);
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+  font-size: 0.9em;
 }
 
 .markdown pre {
@@ -585,6 +586,7 @@ button:focus-visible {
   background: none;
   border: none;
   padding: 0;
+  font-size: inherit;
 }
 
 .markdown hr {
