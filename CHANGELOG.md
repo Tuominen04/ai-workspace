@@ -19,7 +19,8 @@ bump pull request renames that section to the new version (see `docs/release.md`
 ### Changed
 
 - Inline code in chat replies is shown as a filled, rounded chip instead of a bordered box,
-  easier to tell apart from the text in both light and dark themes.
+  easier to tell apart from the text in both light and dark themes. In your own messages,
+  words in `backticks` get the same chip; the rest of what you type stays as typed.
 - Chats run the model with a 32,768-token context window (or the model's largest, if smaller)
   and tell Ollama so; before, Ollama used its own small default and long replies stopped
   halfway. A project can set its own with `context_window` in `project.toml`.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { engine, messageOf, type SessionInfo } from "../lib/engine";
 import { counted, fileName } from "../lib/words";
-import { Markdown } from "./Markdown";
+import { Markdown, PlainText } from "./Markdown";
 
 /** One line of the transcript. A note about a failed reply carries the question, for Retry. */
 type Line = { who: "you" | "ai" | "note"; text: string; retry?: string };
@@ -424,7 +424,13 @@ export function ChatPanel({
         )}
         {lines.map((line, index) => (
           <div key={index} className={`line ${line.who}`}>
-            {line.who === "ai" ? <Markdown text={line.text} /> : line.text}
+            {line.who === "ai" ? (
+              <Markdown text={line.text} />
+            ) : line.who === "you" ? (
+              <PlainText text={line.text} />
+            ) : (
+              line.text
+            )}
             {line.retry !== undefined && index === lines.length - 1 && (
               <button
                 type="button"

@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Markdown } from "./Markdown";
+import { Markdown, PlainText } from "./Markdown";
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -65,5 +65,22 @@ describe("Markdown replies", () => {
     const out = html("$\\href{https://example.com}{x}$");
     expect(out).not.toContain("<a ");
     expect(out).not.toContain('href="https://example.com"');
+  });
+});
+
+describe("your own messages", () => {
+  const plain = (text: string) => renderToStaticMarkup(<PlainText text={text} />);
+
+  it("shows backticked words as inline code", () => {
+    expect(plain("For example `dnf` and `ss -tlnp`.")).toBe(
+      "For example <code>dnf</code> and <code>ss -tlnp</code>.",
+    );
+  });
+
+  it("leaves everything else as typed", () => {
+    expect(plain("## Not a heading, **not bold**, $5, and a lone ` tick")).toBe(
+      "## Not a heading, **not bold**, $5, and a lone ` tick",
+    );
+    expect(plain("<b>x</b>")).toBe("&lt;b&gt;x&lt;/b&gt;");
   });
 });

@@ -555,8 +555,9 @@ button:focus-visible {
   margin: 3px 0;
 }
 
-/* Inline code as a filled, rounded chip, readable on the reply bubble in both themes. */
-.markdown code {
+/* Inline code as a filled, rounded chip, readable on both bubbles in both themes. */
+.markdown code,
+.line.you code {
   background: rgba(127, 135, 150, 0.18);
   border-radius: 6px;
   padding: 0.1em 0.4em;

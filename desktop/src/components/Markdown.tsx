@@ -45,3 +45,18 @@ export function Markdown({ text }: { text: string }) {
     </div>
   );
 }
+
+/**
+ * Your own message: plain text, as typed, except that `backticked` words are shown as inline
+ * code, the same chip as in a reply. Nothing else is formatted, so `*`, `#` and `$` stay as typed.
+ */
+export function PlainText({ text }: { text: string }) {
+  const parts = text.split(/(`[^`\n]+`)/);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 === 1 ? <code key={index}>{part.slice(1, -1)}</code> : part,
+      )}
+    </>
+  );
+}

@@ -232,6 +232,8 @@ On a project's **Chat**, **Start session**. AI Workspace starts Ollama if it is 
 - **Replies** appear as they are written and are formatted (headings, lists, tables, code).
   Links and images in a reply are shown as text and never opened, so nothing reaches the
   internet.
+  Your own messages are shown as you typed them, except that words in `backticks` are shown
+  as code.
 - **Math** the model writes in LaTeX is typeset: `$…$` within a line (`A $\rightarrow$ B`
   shows an arrow) and `$$…$$` on lines of its own. Dollar amounts such as "$5 and $10" stay
   text, and LaTeX that cannot be read is shown as written. The fonts come with the app.
