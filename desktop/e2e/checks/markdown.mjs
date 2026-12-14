@@ -9,7 +9,7 @@ await page.goto(URL);
 await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("tab", { name: "Chat" }).click();
 await page.getByRole("button", { name: "Start session in Security" }).click();
-await page.getByLabel("Message").fill("Testing security agent. What are your rules?");
+await page.getByLabel("Message").fill("Testing security agent. What are your **rules** for `dnf`?\n# still plain");
 await page.keyboard.press("Enter");
 // Wait for the finished reply, not the one still streaming in.
 await page.locator(".line.ai:not(.streaming) h2").waitFor();
@@ -23,7 +23,15 @@ check("block math is typeset", (await reply.locator(".katex-display").count()) =
 check("dollar amounts stay text", (await reply.textContent()).includes("costs $5 to $10 a month"));
 await page.evaluate(() => document.fonts.ready);
 check("KaTeX's own font is loaded from the app", await page.evaluate(() => document.fonts.check('16px "KaTeX_Main"')));
-check("the question stays plain text", (await page.locator(".line.you").last().locator("h2, strong, code").count()) === 0);
+const question = page.locator(".line.you").last();
+check("bold and code in the question are formatted", (await question.locator("strong").textContent()) === "rules" && (await question.locator("code").textContent()) === "dnf");
+check("a heading in the question stays as typed", (await question.locator("h1").count()) === 0 && (await question.textContent()).includes("# still plain"));
+
+await page.getByLabel("Message").fill("**But** `**` bolds, _this_ slants");
+const preview = page.locator(".message-preview");
+check("the message box shows formatting as you type", (await preview.locator(".bold").textContent()) === "But" && (await preview.locator(".code").textContent()) === "**" && (await preview.locator(".italic").textContent()) === "this");
+check("the message box keeps the markers as typed", (await preview.textContent()) === (await page.getByLabel("Message").inputValue()));
+await page.getByLabel("Message").fill("");
 
 const panel = await page.locator(".chat").boundingBox();
 const content = await page.locator(".content").boundingBox();
