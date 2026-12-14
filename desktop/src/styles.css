@@ -570,6 +570,17 @@ button:focus-visible {
   overflow-x: auto;
 }
 
+/* Math (KaTeX). A wide formula scrolls instead of widening the chat; LaTeX that KaTeX cannot
+   read is shown as written, in the text colour rather than KaTeX's red. */
+.markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.markdown .katex-error {
+  color: inherit;
+}
+
 .markdown pre code {
   background: none;
   border: none;
