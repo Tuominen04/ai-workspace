@@ -48,8 +48,8 @@ check("the sidebar shows the projects again, and no Archived button when none ar
 
 // Archive from the Overview with a chat session open: the session ends first.
 await projectsNav.getByRole("button", { name: "Security", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
-await page.getByRole("heading", { name: "Chat · security" }).waitFor();
+await page.getByRole("button", { name: "Start session in Security" }).click();
+await page.getByRole("heading", { name: "Chat · Security" }).waitFor();
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByRole("button", { name: "Archive" }).click();
 await toggle.waitFor();
@@ -79,7 +79,7 @@ check("Restore in the menu restores it and opens it", (await projectsNav.getByRo
 await page.getByRole("button", { name: "+ New project" }).click();
 await page.getByLabel("Project name").fill("Security");
 await page.getByRole("button", { name: "Create", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).waitFor();
+await page.getByRole("button", { name: "Start session in Security" }).waitFor();
 await toggle.click();
 await archivedNav.getByRole("button", { name: "Security", exact: true }).click({ button: "right" });
 await menu.getByRole("menuitem", { name: "Restore" }).click();

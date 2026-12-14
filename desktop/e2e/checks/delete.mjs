@@ -17,7 +17,7 @@ await projectsNav.getByRole("button", { name: "Security", exact: true }).click()
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByRole("button", { name: "Delete", exact: true }).click();
 await dialog.waitFor();
-check("Delete asks first, naming the project and the Trash", (await dialog.textContent()).includes("Delete security?") && (await dialog.textContent()).includes("Trash"));
+check("Delete asks first, naming the project and the Trash", (await dialog.textContent()).includes("Delete Security?") && (await dialog.textContent()).includes("Trash"));
 check("the safe choice has the focus", await page.getByRole("button", { name: "Cancel" }).evaluate((el) => el === document.activeElement));
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/delete-confirm.png` });
 await page.keyboard.press("Escape");
@@ -25,12 +25,12 @@ check("Escape cancels and nothing is deleted", (await dialog.count()) === 0 && (
 
 // Move to Trash, with a chat session open in the project.
 await page.getByRole("tab", { name: "Chat" }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
-await page.getByRole("heading", { name: "Chat · security" }).waitFor();
+await page.getByRole("button", { name: "Start session in Security" }).click();
+await page.getByRole("heading", { name: "Chat · Security" }).waitFor();
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByRole("button", { name: "Delete", exact: true }).click();
 await page.getByRole("button", { name: "Move to Trash" }).click();
-await page.getByRole("status").filter({ hasText: "Moved security to the Trash" }).waitFor();
+await page.getByRole("status").filter({ hasText: "Moved Security to the Trash" }).waitFor();
 const [first] = await deleteCalls();
 check("the first try never erases", first?.args?.erase === false, JSON.stringify(first));
 check("the project is gone and the whole workspace is shown", (await projectsNav.getByRole("button", { name: "Security", exact: true }).count()) === 0 && (await page.getByRole("button", { name: "Whole workspace" }).getAttribute("class")).includes("active"));

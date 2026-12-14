@@ -34,7 +34,7 @@ await dialog.waitFor();
 const asked = await dialog.textContent();
 check("Delete names the Recycle Bin, not the Trash", asked.includes("Recycle Bin") && !asked.includes("Trash"));
 await page.getByRole("button", { name: "Move to Recycle Bin" }).click();
-const notice = page.getByRole("status").filter({ hasText: "Moved security to the Recycle Bin. Restore it from the Recycle Bin" });
+const notice = page.getByRole("status").filter({ hasText: "Moved Security to the Recycle Bin. Restore it from the Recycle Bin" });
 await notice.waitFor();
 check("the notice after deleting names the Recycle Bin", await notice.isVisible());
 

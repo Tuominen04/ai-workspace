@@ -29,11 +29,12 @@
 
 1. **Given** projects in the sidebar, **Then** each shows its display name (`LineageOS Motorola G30`), and the folder name when `project.toml` cannot be read.
 2. **Given** the pointer is over a project (or it has focus), **Then** a ⋯ button shows; pressing it opens the project's menu (Rename, Clone, Archive, Delete; Restore and Delete for an archived project), the same as a right-click.
-3. Buttons and menu items that act at once or edit in place carry no "…": **Rename**, **Delete** (still confirmed in a dialog, since it moves the project to the Trash).
+3. **Given** a project is selected, **Then** the Chat, Search and Permissions tabs and the Base and Delete dialogs name it by its display name too (`Start a session in Commands Only`); only paths keep the folder name.
+4. Buttons and menu items that act at once or edit in place carry no "…": **Rename**, **Delete** (still confirmed in a dialog, since it moves the project to the Trash).
 
 ## Requirements *(mandatory)*
 
 - **FR-001**: `Engine::set_project_description` sets `description` in `project.toml`: trimmed, at most 2000 characters, no control characters other than line breaks.
-- **FR-002**: The workspace status lists each project with its display name.
+- **FR-002**: The workspace status lists each project with its display name, and every view names a project by it (`desktop/src/lib/projectNames.ts`).
 - **FR-003**: The rename dialog is replaced by editing in place; renaming itself is unchanged.
 - **FR-004**: Everything is reachable from the keyboard: the ✎ and ⋯ buttons take focus, Enter and Escape work in the text box.

@@ -46,7 +46,7 @@ const wheel = async (deltaY) => {
 };
 
 await page.getByRole("button", { name: "Security", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
+await page.getByRole("button", { name: "Start session in Security" }).click();
 for (let n = 1; n <= 4; n++) {
   await send(`question ${n} ${words}`);
   await replies.nth(n - 1).waitFor();

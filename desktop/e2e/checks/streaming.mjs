@@ -8,7 +8,7 @@ await stubEngine(page);
 await page.goto(URL);
 await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("tab", { name: "Chat" }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
+await page.getByRole("button", { name: "Start session in Security" }).click();
 
 await page.getByLabel("Message").fill("Please answer slowly");
 await page.keyboard.press("Enter");

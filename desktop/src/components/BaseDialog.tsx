@@ -10,6 +10,7 @@ import {
 } from "../lib/baseTree";
 import { engine, type ProjectDetails } from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
+import { useShownName } from "../lib/projectNames";
 import { useLoad } from "../lib/useLoad";
 import { Failure } from "./Failure";
 
@@ -28,6 +29,7 @@ type Props = {
  * The window behind is blurred and focus stays inside until the dialog closes.
  */
 export function BaseDialog({ project, excluded, onSaved, onCancel }: Props) {
+  const shown = useShownName();
   const [files] = useLoad(() => engine.workspace.baseFiles(), project);
   const dialog = useRef<HTMLDivElement>(null);
 
@@ -87,7 +89,7 @@ export function BaseDialog({ project, excluded, onSaved, onCancel }: Props) {
         aria-modal="true"
         aria-labelledby="base-title"
       >
-        <h2 id="base-title">Base notes for {project}</h2>
+        <h2 id="base-title">Base notes for {shown(project)}</h2>
         <p className="muted small">
           Unchecked notes and folders are left out of this project's chats and
           search. Other projects still read them.

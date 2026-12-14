@@ -15,7 +15,7 @@ await projectsNav.getByRole("button", { name: "Security", exact: true }).click()
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByRole("heading", { name: "Security" }).waitFor();
 await page.getByRole("button", { name: "Clone" }).click();
-await page.getByRole("button", { name: "Start session in security-clone" }).waitFor();
+await page.getByRole("button", { name: "Start session in Security (Clone)" }).waitFor();
 check("the clone is listed by its name", (await projectsNav.textContent()).includes("Security (Clone)"));
 check("and selected, on its chat", (await projectsNav.getByRole("button", { name: "Security (Clone)", exact: true }).getAttribute("class")).includes("active") && (await page.getByRole("tab", { name: "Chat" }).getAttribute("aria-selected")) === "true");
 await page.getByRole("tab", { name: "Overview" }).click();
@@ -28,7 +28,7 @@ const items = (await page.getByRole("menuitem").allTextContents()).map((t) => t.
 check("a project's menu offers Rename, Clone, Archive and Delete", JSON.stringify(items) === JSON.stringify(["Rename", "Clone", "Archive", "Delete"]), JSON.stringify(items));
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/clone-menu.png` });
 await page.getByRole("menuitem", { name: "Clone" }).click();
-await page.getByRole("button", { name: "Start session in demo-chat-clone" }).waitFor();
+await page.getByRole("button", { name: "Start session in demo-chat (Clone)" }).waitFor();
 check("Clone in the menu clones the project", (await projectsNav.textContent()).includes("demo-chat (Clone)"));
 
 // A taken name is refused.

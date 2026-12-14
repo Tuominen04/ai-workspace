@@ -16,7 +16,7 @@ check("by default the project reads all of Base", true);
 
 const open = async () => {
   await page.getByRole("button", { name: "Manage…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Base notes for security" });
+  const dialog = page.getByRole("dialog", { name: "Base notes for Security" });
   await dialog.getByRole("tree").waitFor();
   return dialog;
 };

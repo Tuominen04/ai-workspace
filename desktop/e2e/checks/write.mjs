@@ -19,7 +19,7 @@ const browser = await launch();
   await page.getByLabel("Project name").fill("Home Lab");
   await page.getByLabel("Project description").fill("Switches and VLANs");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page.getByRole("button", { name: "Start session in home-lab" }).waitFor();
+  await page.getByRole("button", { name: "Start session in Home Lab" }).waitFor();
   check("a new project appears and is selected", (await page.getByRole("button", { name: "Home Lab", exact: true }).getAttribute("class")).includes("active"));
   check("a new project opens on its chat", (await page.getByRole("tab", { name: "Chat" }).getAttribute("aria-selected")) === "true");
   await page.getByRole("tab", { name: "Overview" }).click();

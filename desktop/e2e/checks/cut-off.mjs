@@ -9,8 +9,8 @@ await stubEngine(page);
 await page.goto(URL);
 
 await page.getByRole("button", { name: "Security", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
-await page.getByRole("heading", { name: "Chat · security" }).waitFor();
+await page.getByRole("button", { name: "Start session in Security" }).click();
+await page.getByRole("heading", { name: "Chat · Security" }).waitFor();
 
 const ask = async (text) => {
   await page.getByLabel("Message").fill(text);

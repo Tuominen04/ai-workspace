@@ -55,7 +55,8 @@ elsewhere, except which folder to use (see
 
 ## The window
 
-The sidebar lists **Whole workspace** and your projects. What you select decides the tabs:
+The sidebar lists **Whole workspace** and your projects, by their names (the folder name shows
+only when a project's `project.toml` cannot be read). What you select decides the tabs:
 
 | Selected | Tabs |
 |---|---|

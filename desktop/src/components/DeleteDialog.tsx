@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { engine, type Platform, type ProjectDeleted } from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
+import { useShownName } from "../lib/projectNames";
 import { trashWords } from "../lib/system";
 import { Failure } from "./Failure";
 
@@ -20,6 +21,7 @@ type Props = {
  * Trash. Only if the Trash cannot take it does a second warning offer to erase it for good.
  */
 export function DeleteDialog({ name, archived, platform, onDeleted, onCancel }: Props) {
+  const shown = useShownName();
   const trash = trashWords(platform);
   // "trash": the first confirmation; "erase": the Trash refused, offer erasing.
   const [step, setStep] = useState<"trash" | "erase">("trash");
@@ -63,7 +65,7 @@ export function DeleteDialog({ name, archived, platform, onDeleted, onCancel }: 
       <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title">
         {step === "trash" ? (
           <>
-            <h2 id="delete-title">Delete {name}?</h2>
+            <h2 id="delete-title">Delete {shown(name)}?</h2>
             <p>
               The project folder, with all its files and past sessions, moves to the {trash.name}.{" "}
               {trash.restore} if you need it back.
@@ -79,7 +81,7 @@ export function DeleteDialog({ name, archived, platform, onDeleted, onCancel }: 
           </>
         ) : (
           <>
-            <h2 id="delete-title">Erase {name} permanently?</h2>
+            <h2 id="delete-title">Erase {shown(name)} permanently?</h2>
             <p className="failure">{reason}</p>
             <p>
               Erasing removes the folder for good: it cannot be restored. Cancel keeps the project
