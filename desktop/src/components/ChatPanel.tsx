@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { engine, messageOf, type SessionInfo } from "../lib/engine";
+import { useShownName } from "../lib/projectNames";
 import { counted, fileName } from "../lib/words";
-import { Markdown } from "./Markdown";
+import { Markdown, YourMessage } from "./Markdown";
+import { MessageBox } from "./MessageBox";
 
 /** One line of the transcript. A note about a failed reply carries the question, for Retry. */
 type Line = { who: "you" | "ai" | "note"; text: string; retry?: string };
@@ -34,6 +36,7 @@ export function ChatPanel({
   onCancelQuit,
 }: Props) {
   const [lines, setLines] = useState<Line[]>([]);
+  const shown = useShownName();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<
     null | "opening" | "waiting" | "closing" | "drafting" | "saving"
@@ -150,7 +153,7 @@ export function ChatPanel({
       if (closed)
         notes.push({
           who: "note",
-          text: `Session in ${closed.project} closed; ${counted(closed.revoked, "temporary permission")} revoked.`,
+          text: `Session in ${shown(closed.project)} closed; ${counted(closed.revoked, "temporary permission")} revoked.`,
         });
       setLines(notes);
       if (quitting) onQuit();
@@ -201,6 +204,15 @@ export function ChatPanel({
         setStreaming((sofar) => (sofar ?? "") + piece),
       );
       setLines((all) => [...all, { who: "ai", text: reply.text }]);
+      if (reply.cut_off) {
+        setLines((all) => [
+          ...all,
+          {
+            who: "note",
+            text: "The reply was cut off: the model's context window was full.",
+          },
+        ]);
+      }
       // The context list shows what the model was given with this message (a new grant too).
       onSession(reply.session);
       // Say so once each time the model's view of the conversation shrinks.
@@ -243,14 +255,14 @@ export function ChatPanel({
         ) : (
           <>
             <p>
-              Start a session in <strong>{project}</strong>. The project&apos;s
+              Start a session in <strong>{shown(project)}</strong>. The project&apos;s
               files become the model&apos;s context; nothing leaves this
               computer.
             </p>
             <button type="button" onClick={open} disabled={busy !== null}>
               {busy === "opening"
                 ? "Starting… (this can start Ollama)"
-                : `Start session in ${project}`}
+                : `Start session in ${shown(project)}`}
             </button>
           </>
         )}
@@ -271,7 +283,7 @@ export function ChatPanel({
   return (
     <section className="panel chat">
       <header className="panel-head">
-        <h2>Chat · {session.project}</h2>
+        <h2>Chat · {shown(session.project)}</h2>
         <button
           type="button"
           className="quiet"
@@ -399,7 +411,8 @@ export function ChatPanel({
 
       {project !== null && project !== session.project && (
         <p className="muted small">
-          This session is in {session.project}. End it to start one in {project}
+          This session is in {shown(session.project)}. End it to start one in{" "}
+          {shown(project)}
           .
         </p>
       )}
@@ -415,7 +428,13 @@ export function ChatPanel({
         )}
         {lines.map((line, index) => (
           <div key={index} className={`line ${line.who}`}>
-            {line.who === "ai" ? <Markdown text={line.text} /> : line.text}
+            {line.who === "ai" ? (
+              <Markdown text={line.text} />
+            ) : line.who === "you" ? (
+              <YourMessage text={line.text} />
+            ) : (
+              line.text
+            )}
             {line.retry !== undefined && index === lines.length - 1 && (
               <button
                 type="button"
@@ -440,7 +459,7 @@ export function ChatPanel({
 
       {session.can_chat ? (
         <form className="composer" onSubmit={send}>
-          <textarea
+          <MessageBox
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {

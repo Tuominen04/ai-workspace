@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { engine, type RootSaved, type SwitchDone, type SwitchOffer } from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
+import { useShownName } from "../lib/projectNames";
 import { useLoad } from "../lib/useLoad";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
@@ -111,6 +112,7 @@ export function ConfigPanel({ onChanged }: Props) {
  * saved folder (else ~/AI-Workspace) until the app restarts.
  */
 function SwitchNow({ onSwitched }: { onSwitched: (change: WorkspaceChange) => void }) {
+  const shown = useShownName();
   const [offer, reload] = useLoad(() => engine.workspace.switchOffer(), "switch offer");
   const [busy, setBusy] = useState(false);
   const [switched, setSwitched] = useState<SwitchDone | null>(null);
@@ -137,7 +139,7 @@ function SwitchNow({ onSwitched }: { onSwitched: (change: WorkspaceChange) => vo
         <p>Now using {switched.root}.</p>
         <p className="small">Chosen by {switched.root_source}.</p>
         {switched.session_closed && (
-          <p>The chat session in {switched.session_closed.project} was ended.</p>
+          <p>The chat session in {shown(switched.session_closed.project)} was ended.</p>
         )}
       </div>
     );
@@ -173,6 +175,7 @@ function WorkspaceFolder({
   settingsFile: string | null;
   onSaved: (change: WorkspaceChange) => void;
 }) {
+  const shown = useShownName();
   const [path, setPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<RootSaved | null>(null);
@@ -227,7 +230,7 @@ function WorkspaceFolder({
         <div className="notice" role="status">
           <p>Workspace folder set to {saved.root}.</p>
           {saved.session_closed && (
-            <p>The chat session in {saved.session_closed.project} was ended.</p>
+            <p>The chat session in {shown(saved.session_closed.project)} was ended.</p>
           )}
           {saved.env_override && (
             <p>

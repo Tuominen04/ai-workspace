@@ -9,7 +9,8 @@ use crate::engine::Engine;
 use crate::error::{AppError, Result};
 use crate::paths::WorkspacePaths;
 use crate::runtime::{
-    ChatMessage, OLLAMA_BASE_URL, RuntimeManager, RuntimeStatus, podman_model_pull_command,
+    ChatMessage, ChatOptions, ModelInfo, OLLAMA_BASE_URL, RuntimeManager, RuntimeStatus,
+    podman_model_pull_command,
 };
 use crate::workspace::{
     Project, ProjectMetadata, initialize_permission_session, inspect_project, resolve_model,
@@ -19,6 +20,26 @@ use std::fmt;
 
 /// Bytes of conversation sent with each message when the model's window is unknown.
 const DEFAULT_HISTORY_BYTES: usize = 10_000;
+
+/// The window a chat asks for when neither the project nor the model names one (ADR-0023).
+pub const DEFAULT_WINDOW_TOKENS: u32 = 32_768;
+/// The smallest window a chat asks for.
+pub const MIN_WINDOW_TOKENS: u32 = 2_048;
+
+/// The window a session runs its model with (ADR-0023): the project's `context_window`, else
+/// the Modelfile's `num_ctx`, else [`DEFAULT_WINDOW_TOKENS`]; at least [`MIN_WINDOW_TOKENS`]
+/// and never above the model's maximum when Ollama reports one.
+pub fn session_window(project_window: Option<u32>, model: &ModelInfo) -> u32 {
+    let wanted = project_window
+        .filter(|tokens| *tokens > 0)
+        .or(model.num_ctx)
+        .unwrap_or(DEFAULT_WINDOW_TOKENS)
+        .max(MIN_WINDOW_TOKENS);
+    match model.max_window {
+        Some(max) if max > 0 => wanted.min(max),
+        _ => wanted,
+    }
+}
 
 /// An open session. Close it with [`Session::close`]; dropping it without
 /// closing still ends its permission session (temporary grants are revoked)
@@ -42,6 +63,8 @@ pub struct Session {
     history: Vec<ChatMessage>,
     /// Earlier exchanges left out of the last request because they no longer fit the window.
     left_out: usize,
+    /// Whether the last reply stopped because the window was full (ADR-0023).
+    cut_off: bool,
     closed: bool,
     // Declared last so it is dropped after the permission session is closed
     // in `Drop`, matching the order of `close`.
@@ -117,11 +140,11 @@ impl Session {
         let (agent, window) = if runtime_status.running {
             match runtime.show_model(OLLAMA_BASE_URL, &model) {
                 Ok(info) => (
-                    match info.system {
+                    match info.system.clone() {
                         Some(text) => AgentInstructions::Included(text),
                         None => AgentInstructions::NoneInModel,
                     },
-                    info.num_ctx,
+                    Some(session_window(metadata.context_window, &info)),
                 ),
                 Err(error) => (
                     AgentInstructions::Unknown(for_runtime(error, config.runtime).to_string()),
@@ -134,8 +157,8 @@ impl Session {
                 None,
             )
         };
-        // The model's window decides how much workspace text fits (ADR-0012); unknown keeps
-        // the fixed default.
+        // The window decides how much workspace text fits (ADR-0012, ADR-0023); when Ollama
+        // cannot describe the model, the fixed default is kept and no window is sent.
         let budget = match window {
             Some(tokens) => ContextBudget::for_window(tokens, agent.text().map_or(0, str::len)),
             None => ContextBudget::default(),
@@ -158,6 +181,7 @@ impl Session {
             runtime_kind: config.runtime,
             history,
             left_out: 0,
+            cut_off: false,
             closed: false,
             runtime,
         })
@@ -223,9 +247,28 @@ impl Session {
         let (messages, _) = self.messages_to_send(&history);
         let reply = self
             .runtime
-            .send_chat_message(OLLAMA_BASE_URL, &self.model, &messages)
+            .stream_chat(
+                OLLAMA_BASE_URL,
+                &self.model,
+                &messages,
+                self.chat_options(),
+                &mut |_| {},
+            )
             .map_err(|error| for_runtime(error, self.runtime_kind))?;
-        Ok(reply.content.trim().to_string())
+        Ok(reply.message.content.trim().to_string())
+    }
+
+    /// Whether the last reply stopped mid-answer because the model's window was full
+    /// (ADR-0023). Its text is still the reply; a front end shows a note with it.
+    pub fn last_reply_cut_off(&self) -> bool {
+        self.cut_off
+    }
+
+    /// What every request of this session sends with it: the window, when it is known.
+    fn chat_options(&self) -> ChatOptions {
+        ChatOptions {
+            num_ctx: self.budget.window_tokens,
+        }
     }
 
     /// How many earlier exchanges the last message left out because the conversation no
@@ -288,14 +331,18 @@ impl Session {
         self.history.push(ChatMessage::user(message.to_string()));
         let (messages, left_out) = self.messages_to_send(&self.history);
 
-        match self
-            .runtime
-            .stream_chat_message(OLLAMA_BASE_URL, &self.model, &messages, on_piece)
-        {
+        match self.runtime.stream_chat(
+            OLLAMA_BASE_URL,
+            &self.model,
+            &messages,
+            self.chat_options(),
+            on_piece,
+        ) {
             Ok(reply) => {
-                let content = reply.content.clone();
-                self.history.push(reply);
+                let content = reply.message.content.clone();
+                self.history.push(reply.message);
                 self.left_out = left_out;
+                self.cut_off = reply.cut_off;
                 Ok(content)
             }
             Err(error) => {
@@ -475,5 +522,47 @@ mod for_runtime_tests {
             Runtime::Podman,
         );
         assert!(matches!(other, AppError::RuntimeRequestFailed(_)));
+    }
+}
+
+#[cfg(test)]
+mod session_window_tests {
+    use super::*;
+
+    fn model(num_ctx: Option<u32>, max_window: Option<u32>) -> ModelInfo {
+        ModelInfo {
+            system: None,
+            num_ctx,
+            max_window,
+        }
+    }
+
+    #[test]
+    fn the_default_is_32k_within_the_models_maximum() {
+        assert_eq!(session_window(None, &model(None, Some(131_072))), 32_768);
+        assert_eq!(session_window(None, &model(None, Some(8_192))), 8_192);
+        assert_eq!(session_window(None, &model(None, None)), 32_768);
+    }
+
+    #[test]
+    fn the_project_comes_before_the_modelfile() {
+        assert_eq!(
+            session_window(Some(16_384), &model(Some(4_096), Some(131_072))),
+            16_384
+        );
+        assert_eq!(
+            session_window(None, &model(Some(4_096), Some(131_072))),
+            4_096
+        );
+    }
+
+    #[test]
+    fn a_window_is_never_above_the_maximum_or_tiny() {
+        assert_eq!(
+            session_window(Some(200_000), &model(None, Some(131_072))),
+            131_072
+        );
+        assert_eq!(session_window(Some(100), &model(None, None)), 2_048);
+        assert_eq!(session_window(Some(0), &model(None, None)), 32_768);
     }
 }

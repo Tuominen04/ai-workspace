@@ -7,13 +7,14 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
 
 ## What it does
 
-- **Sidebar** — **Whole workspace** at the top, then the projects; a dot marks the project with
-  an open chat session. **New project** creates one (name and an optional description).
-  Right-clicking a project (or the context-menu key) offers **Rename…**, **Clone**, **Archive**
-  and **Delete…**. **Archived (N)** at the
+- **Sidebar** — **Whole workspace** at the top, then the projects by display name (the folder
+  name if `project.toml` cannot be read); a dot marks the project with an open chat session.
+  **New project** creates one (name and an optional description). Right-clicking a project
+  (or the context-menu key), or the **⋯** button shown on hover or focus, offers **Rename**,
+  **Clone**, **Archive** and **Delete**; double-clicking a name renames it in place (spec 014). **Archived (N)** at the
   bottom switches the sidebar to the archived projects (`Projects/Archive/`), with **← Projects**
   to go back; an archived project shows only a read-only Overview with **Restore**, also in its
-  right-click menu, which moves it back among the projects, and **Delete…** (ADR-0015).
+  right-click menu, which moves it back among the projects, and **Delete** (ADR-0015).
 - **Tabs** — the whole workspace shows **Overview**, **Validation**, **Search** and
   **Configuration**; a project shows **Chat** (opened first), **Overview**, **Search** and
   **Permissions**. Each tab's page is a centred column. An open chat session survives switching
@@ -24,34 +25,38 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
   in the project's `project.toml`. **Archive** moves the project, unchanged, into
   `Projects/Archive/` (ending an open chat session in it first); it is offered even when the
   project's details cannot load. A name already taken there is refused with "Already exists".
-  **Rename…** changes the project's name and moves its folder to match ("Home Security" becomes
-  `Projects/home-security`); the dialog shows the folder before saving. An open chat session in
+  The name and the description are edited in place (spec 014): pointing at either shows a
+  text-box outline and ✎; double-clicking, ✎ or **Rename** turns it into a text box (Enter or
+  leaving it saves, Escape cancels, Shift+Enter is a new line in the description). The
+  description is saved as `description` in `project.toml`; `README.md` is not touched.
+  Renaming changes the project's name and moves its folder to match ("Home Security" becomes
+  `Projects/home-security`); a line under the box shows the folder before saving. An open chat session in
   the project is ended and its temporary grants end; a taken folder is refused with "Already
   exists". Archived projects are restored before renaming.
   **Clone** copies the project, files and past sessions included, into `<folder>-clone` with
   the display name "<name> (Clone)" and opens it; the clone starts with no temporary grants,
-  and an existing `<folder>-clone` is refused with "Already exists". **Delete…** asks first,
+  and an existing `<folder>-clone` is refused with "Already exists". **Delete** asks first,
   then moves the project folder to the desktop Trash, where the Files app can restore it (GNOME
-  can empty the Trash after 30 days: Settings → Privacy & Security → File History & Trash). If
-  the Trash cannot take the folder, a second warning offers to erase it permanently; Cancel
+  can empty the Trash after 30 days: Settings → Privacy & Security → File History & Trash), or
+  on Windows to the Recycle Bin. If the Trash cannot take the folder, a second warning offers to erase it permanently; Cancel
   keeps it. An open chat session in the project is ended first.
 - **Validation** — a validation run, with how to clear each issue. Where the fix is to
   initialize the workspace, a button does it.
-- **Search** — ranked results from Base knowledge and the chosen project's Knowledge and
-  Session folders.
+- **Search** — ranked results from exactly what the model may read: Base, and with a project
+  chosen, the whole project folder and its temporary grants (ADR-0014).
 - **Chat** — a session in the chosen project: opening it grants the project's default
   permissions and builds the first context; each message rebuilds the context from what was
   asked; ending it revokes temporary permissions. Quitting the app ends an open session too.
   Replies appear as they are written (streamed from Ollama, so a long answer from a large model
   never times out, ADR-0013). If a reply fails, the question stays and a **Retry** button sends
-  it again, so the model gets the real question rather than a follow-up like "continue". Replies are shown as formatted Markdown (headings, lists, emphasis, code, tables); raw HTML in
+  it again, so the model gets the real question rather than a follow-up like "continue". Replies are shown as formatted Markdown (headings, lists, emphasis, code, tables, and LaTeX math typeset by KaTeX with bundled fonts, ADR-0024); raw HTML in
   a reply is never rendered, and links and images are shown as text, never followed or loaded,
   so the window stays on this computer. The chat names the model it talks to (the project's `model` in `project.toml`, else the
   workspace default) and whether the model's own instructions are kept: a model built from a
   Modelfile with a `SYSTEM` prompt, such as a security advisor, keeps those rules, and the
   workspace context follows them (ADR-0012). Files whose names look like secrets (such as
   `wifi-password.md` or anything in a `secrets/` folder) are never read; the context list shows
-  them under "Skipped". The context list also shows how much text fits (from the model's
+  them under "Skipped". The context list also shows how much text fits (from the chat's
   context window) and any file that was cut to fit, which the model sees marked as truncated.
   **End session** after at least one answer offers a note for next time: **Draft a note** asks
   the model for a short Markdown summary, which you can edit, then **Save note and end** writes
@@ -84,8 +89,9 @@ The app finds the workspace as follows: `AI_WORKSPACE_HOME`, else `workspace_roo
 ## Installing
 
 Releases ship it as the `ai-workspace` package; see the [README](../README.md#install).
-It installs `/usr/bin/ai-workspace`, an **AI Workspace** entry in the applications menu,
-an icon and the two license texts. `dnf` pulls in WebKitGTK and GTK. On Windows the setup
+On Linux the `.rpm` and `.deb` install `/usr/bin/ai-workspace`, an **AI Workspace** entry in
+the applications menu, an icon and the two license texts; `dnf` or `apt` pulls in WebKitGTK and
+GTK. The AppImage carries what it needs and runs as a single file. On Windows the setup
 `.exe` installs `ai-workspace.exe` and the license texts in `%LOCALAPPDATA%\AI Workspace`, a
 Start menu entry and an entry under Settings → Apps; the window uses WebView2, part of
 Windows 11 (ADR-0020). The window's `additionalBrowserArgs` in `tauri.conf.json` keep

@@ -130,6 +130,8 @@ export const engine = {
     /** While AI_WORKSPACE_HOME decides the folder: what Switch now would change, else null. */
     switchOffer: () => call<SwitchOffer | null>("workspace_switch_offer"),
     switchToSaved: () => call<SwitchDone>("workspace_switch_to_saved"),
+    /** The Markdown files in Base a project can leave out, relative to Base with `/`. */
+    baseFiles: () => call<string[]>("workspace_base_files"),
   },
   project: {
     show: (name: string) => call<ProjectDetails>("project_show", { name }),
@@ -138,6 +140,12 @@ export const engine = {
     /** Sets the Ollama model a project uses; `null` returns it to the workspace default. */
     setModel: (name: string, model: string | null) =>
       call<ProjectDetails>("project_set_model", { name, model }),
+    /** Sets a project's description in its project.toml (spec 014). */
+    setDescription: (name: string, description: string) =>
+      call<ProjectDetails>("project_set_description", { name, description }),
+    /** Sets the Base folders or files a project leaves out of its context and search (ADR-0023). */
+    setBaseExclude: (name: string, entries: string[]) =>
+      call<ProjectDetails>("project_set_base_exclude", { name, entries }),
     /** Moves a project into Projects/Archive/, ending an open chat session in it first (ADR-0015). */
     archive: (name: string) => call<ProjectMoved>("project_archive", { name }),
     /** Moves a project, or an archived one, to the Trash; `erase` only after the person confirmed

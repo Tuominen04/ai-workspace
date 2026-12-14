@@ -866,3 +866,78 @@ release tests would show.
 Status
 
 Accepted
+
+---
+
+## ADR-0023
+
+Context that fits (spec `specs/013-context-fit/`). Amends point 4 of ADR-0012. Decided with the
+maintainer after replies from a large model stopped halfway and the project's own notes were
+missing from the context.
+
+1. **The app chooses the window and tells Ollama.** A chat session's window is the project's
+   `context_window` in `project.toml`, else the model's Modelfile `num_ctx`, else 32768 tokens;
+   at least 2048, and never more than the model's maximum, which `/api/show` reports as
+   `<arch>.context_length` in `model_info`. Every chat request and note draft sends it as
+   `options.num_ctx`. Before this the app sent no window, so Ollama used its own default (4k
+   tokens below 24 GiB of VRAM), while the app budgeted 12,000 bytes and the prompt and reply
+   did not fit. If Ollama cannot describe the model, the session keeps the fixed budget and sends
+   no window, as before.
+2. **A cut-off reply says so.** A reply that ends because the window is full (`done_reason`
+   `length`) keeps its text and is marked; both front ends show a note under it.
+3. **The project before Base.** The context is filled in tiers: the project's README, then
+   `Knowledge/`, the rest of the project, its `Session/` notes, Base, then granted files.
+   Keyword relevance orders notes within a tier only.
+4. **Base can be narrowed per project.** `base_exclude` in `project.toml` lists folders or
+   files under `Base/` that a project's context and search leave out (ADR-0014's single
+   definition of what may be read applies it). **Manage…** on the Overview tab shows Base as a
+   tree of folders and notes to choose from.
+5. **Format.** `context_window` and `base_exclude` are new optional keys with defaults; 1.0
+   workspaces read unchanged (ADR-0016), and older apps ignore them.
+
+Reason
+
+The fixed 12,000-byte budget was larger than the window Ollama actually used, so a long prompt
+pushed the reply out; Ollama silently dropped the start of the prompt, where the context sits.
+A larger window costs memory, so 32k is the default rather than the model's full window, and a
+project can lower or raise it. The runtime abstraction in v1.3 keeps the same idea: a window
+chosen by the app and passed to whichever runtime runs the model (for llama.cpp, `--ctx-size`).
+
+Status
+
+Accepted
+
+---
+
+## ADR-0024
+
+Math in chat replies is typeset with KaTeX, bundled in the app. Decided with the maintainer after
+a model's reply showed `A $\rightarrow$ B` as raw text.
+
+1. **remark-math, rehype-katex and KaTeX.** The interface already renders replies with
+   react-markdown; remark-math reads `$…$` (inline) and `$$…$$` (a block), and rehype-katex
+   typesets them with KaTeX. KaTeX's stylesheet and fonts are imported from the package, so
+   Vite puts them in the app bundle: no CDN, no request leaves the computer, and the window's
+   CSP (`default-src 'self'`) already allows them. `katex` is a direct dependency, and an npm
+   `overrides` entry makes rehype-katex and remark-math use that same copy.
+2. **Dollar amounts stay text.** remark-math pairs any two single dollars, so "costs $5 and
+   $10" would become a formula. A small remark plugin (`desktop/src/components/mathGuard.ts`)
+   follows Pandoc's rule and turns single-dollar math back into text when there is a space just
+   inside a dollar or a digit right after the closing one. `$$…$$` is always math.
+3. **Nothing new can leave or fail.** KaTeX keeps its default `trust: false`, so `\href`,
+   `\url` and `\includegraphics` are not rendered and math cannot add a link or load an image
+   (the rule for Markdown links and images stays). LaTeX KaTeX cannot read is shown as written,
+   in the text colour, instead of failing the reply (`throwOnError: false`).
+
+Reason
+
+Models write LaTeX for arrows, formulas and units, and raw `$\rightarrow$` is hard to read.
+KaTeX is the smallest renderer that covers real LaTeX (fractions, sums, matrices) and works with
+react-markdown; it renders to HTML and CSS with no scripts at view time. The cost is about
+80 kB more gzipped JavaScript and about 1 MB of fonts in the package, small next to the rest of
+the app. A table that only replaced common commands with Unicode would have needed no
+dependency but would not handle anything beyond single symbols.
+
+Status
+
+Accepted

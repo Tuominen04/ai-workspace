@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { engine } from "../lib/engine";
+import { useShownName } from "../lib/projectNames";
 import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
 import { counted, dateText } from "../lib/words";
@@ -38,6 +39,7 @@ function ProjectPermissions({
   project: string;
   onChanged: () => void;
 }) {
+  const shown = useShownName();
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(1);
   const [listing, reload] = useLoad(
@@ -91,7 +93,7 @@ function ProjectPermissions({
 
   return (
     <section className="panel">
-      <h2>Permissions · {project}</h2>
+      <h2>Permissions · {shown(project)}</h2>
       <p className="muted small">
         The model reads Markdown from Base and this project, plus the files and folders granted
         here (folders two levels deep), from its next message on. Names that look like secrets

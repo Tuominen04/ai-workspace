@@ -10,12 +10,12 @@
 
 use crate::dto::{
     ChatReply, CommandError, GrantDone, InitDone, NoteSaved, PermissionPage, ProjectDeleted,
-    ProjectDetails, ProjectMoved, ProjectRenamed, RevokeDone, RootSaved, SearchResults,
-    SessionClosed, SessionInfo, SwitchDone, SwitchOffer, Validation, WorkspaceSettings,
-    WorkspaceStatus,
+    ProjectDetails, ProjectMoved, ProjectRenamed, ProjectSummary, RevokeDone, RootSaved,
+    SearchResults, SessionClosed, SessionInfo, SwitchDone, SwitchOffer, Validation,
+    WorkspaceSettings, WorkspaceStatus,
 };
 use ai_workspace_core::paths::RootSource;
-use ai_workspace_core::workspace::{Deleted, PermissionViewOptions};
+use ai_workspace_core::workspace::{Deleted, PermissionViewOptions, Project};
 use ai_workspace_core::{Engine, Session};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, TryLockError};
@@ -109,13 +109,14 @@ pub fn status(engine: &Engine) -> Outcome<WorkspaceStatus> {
             engine.root_source(),
         ));
     }
-    let projects = engine.projects()?;
-    let archived = engine.archived_projects()?;
+    let summary = |project: &Project| ProjectSummary::new(project, engine.display_name(project));
+    let projects = engine.projects()?.iter().map(summary).collect();
+    let archived = engine.archived_projects()?.iter().map(summary).collect();
     Ok(WorkspaceStatus::new(
         engine.paths(),
         engine.root_source(),
-        &projects,
-        &archived,
+        projects,
+        archived,
     ))
 }
 
@@ -179,6 +180,31 @@ pub fn set_project_model(
 ) -> Outcome<ProjectDetails> {
     let (project, metadata) = engine.set_project_model(name, model)?;
     Ok(ProjectDetails::new(&project, &metadata))
+}
+
+/// Sets a project's description in its `project.toml`.
+pub fn set_project_description(
+    engine: &Engine,
+    name: &str,
+    description: &str,
+) -> Outcome<ProjectDetails> {
+    let (project, metadata) = engine.set_project_description(name, description)?;
+    Ok(ProjectDetails::new(&project, &metadata))
+}
+
+/// Sets which Base folders or files a project leaves out (ADR-0023); empty leaves nothing out.
+pub fn set_base_exclusions(
+    engine: &Engine,
+    name: &str,
+    entries: &[String],
+) -> Outcome<ProjectDetails> {
+    let (project, metadata) = engine.set_base_exclusions(name, entries)?;
+    Ok(ProjectDetails::new(&project, &metadata))
+}
+
+/// The Markdown files in Base a project can leave out, relative to Base with `/`.
+pub fn base_files(engine: &Engine) -> Outcome<Vec<String>> {
+    Ok(engine.base_files()?)
 }
 
 /// The models Ollama has installed, to suggest when choosing one. Empty when Ollama is not
@@ -406,6 +432,7 @@ pub fn session_send(
     Ok(ChatReply {
         text,
         left_out_exchanges: u32::try_from(session.left_out_exchanges()).unwrap_or(u32::MAX),
+        cut_off: session.last_reply_cut_off(),
         session: SessionInfo::new(&session.summary()),
     })
 }
@@ -584,6 +611,29 @@ pub async fn project_set_model(
     model: Option<String>,
 ) -> Outcome<ProjectDetails> {
     set_project_model(&resolve(&choice)?, &name, model.as_deref())
+}
+
+#[tauri::command]
+pub async fn project_set_description(
+    choice: Choice<'_>,
+    name: String,
+    description: String,
+) -> Outcome<ProjectDetails> {
+    set_project_description(&resolve(&choice)?, &name, &description)
+}
+
+#[tauri::command]
+pub async fn project_set_base_exclude(
+    choice: Choice<'_>,
+    name: String,
+    entries: Vec<String>,
+) -> Outcome<ProjectDetails> {
+    set_base_exclusions(&resolve(&choice)?, &name, &entries)
+}
+
+#[tauri::command]
+pub async fn workspace_base_files(choice: Choice<'_>) -> Outcome<Vec<String>> {
+    base_files(&resolve(&choice)?)
 }
 
 #[tauri::command]

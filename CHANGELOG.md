@@ -10,11 +10,42 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Added
+
+- Math in chat replies is typeset: LaTeX between `$…$` or `$$…$$`, such as `A $\rightarrow$ B`,
+  shows as an arrow instead of raw text. Dollar amounts stay text, and the fonts come with the
+  app, so nothing is downloaded.
+
 ### Changed
 
+- Inline code in chat replies is shown as a filled, rounded chip instead of a bordered box,
+  easier to tell apart from the text in both light and dark themes. Your own messages now
+  show **bold**, _italic_ and `code` too (headings, lists and links stay as typed), and the
+  message box shows that formatting as you type, with the markers dimmed.
+- Chats run the model with a 32,768-token context window (or the model's largest, if smaller)
+  and tell Ollama so; before, Ollama used its own small default and long replies stopped
+  halfway. A project can set its own with `context_window` in `project.toml`.
+- A reply that stops because the model's context window filled up now says so in the chat.
+- The project's own notes reach the model first: its README, then `Knowledge`, the rest of the
+  project and `Session` notes, and only then `Base` and granted notes.
+- The user guide explains what to put in each project folder, that only Markdown is read,
+  and that everything shares one context budget.
 - A chat reply that stops arriving for five minutes now fails with "Ollama sent nothing for 300
   seconds" rather than a bare timeout error. Under the hood the app moved to version 3 of its
   HTTP client, ureq (issue #63).
+- The documentation under `docs/` is brought up to date: verifying a download covers the
+  Windows setup `.exe`, the runtime and context-builder pages are finished, and two outdated
+  pages (`workspace.md`, `future.md`) are removed.
+
+### Added
+
+- A project's name and description are edited in place on its Overview: point at them for ✎,
+  or double-click. Renaming no longer opens a dialog, and works the same in the sidebar.
+- Projects are called by their names, not their folders, everywhere: the sidebar, the Chat,
+  Search and Permissions tabs and the dialogs. The sidebar shows a **⋯** menu button on hover; double-clicking a name renames it. **Rename** and **Delete** lose their "…".
+- A project can leave out Base folders or single notes it doesn't need: **Manage…** next to
+  **Base** on its Overview shows Base as a tree to choose from (saved as `base_exclude` in
+  `project.toml`).
 
 ## [1.2.0] - 2026-12-07
 

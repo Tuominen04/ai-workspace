@@ -11,6 +11,7 @@ places where Windows differs are listed under [On Windows](#on-windows).
 - [The workspace](#the-workspace)
 - [The window](#the-window)
 - [Projects](#projects)
+  - [What goes where](#what-goes-where)
 - [Models](#models)
 - [Running Ollama in Podman](#running-ollama-in-podman)
 - [Chat](#chat)
@@ -35,11 +36,11 @@ you press **Initialize the workspace** (it offers that the first time):
 ├── Base/        notes every project shares (about you, your systems, your habits)
 ├── Projects/    one folder per project
 │   ├── home-lab/
-│   │   ├── Knowledge/   notes about the project
-│   │   ├── Specs/       plans and requirements
-│   │   ├── Resources/   reference material
-│   │   ├── Session/     notes saved after chats
-│   │   ├── README.md    the project's description
+│   │   ├── Knowledge/   your notes, decisions and how-tos for the project
+│   │   ├── Specs/       plans and requirements for work in progress
+│   │   ├── Resources/   reference material, as Markdown excerpts
+│   │   ├── Session/     kept by the app: chat notes and permissions
+│   │   ├── README.md    the project's description and goal
 │   │   └── project.toml its name, description and model
 │   └── Archive/  archived projects
 ├── Config/      workspace.toml: the default model and new-project folders
@@ -54,15 +55,17 @@ elsewhere, except which folder to use (see
 
 ## The window
 
-The sidebar lists **Whole workspace** and your projects. What you select decides the tabs:
+The sidebar lists **Whole workspace** and your projects, by their names (the folder name shows
+only when a project's `project.toml` cannot be read). What you select decides the tabs:
 
 | Selected | Tabs |
 |---|---|
 | Whole workspace | **Overview** (the folder and where it was chosen), **Validation**, **Search**, **Configuration** |
 | A project | **Chat** (opened first), **Overview**, **Search**, **Permissions** |
 
-Right-click a project for **Rename…**, **Clone**, **Archive** and **Delete…**. A green dot
-marks the project with an open chat. **Archived (N)** at the bottom shows archived projects;
+Projects are listed by their names. Right-click a project, or point at it and click **⋯**, for
+**Rename**, **Clone**, **Archive** and **Delete**; double-click a name to rename it right there.
+A green dot marks the project with an open chat. **Archived (N)** at the bottom shows archived projects;
 **Theme** switches between your system's colours, light and dark.
 
 ## Projects
@@ -72,7 +75,35 @@ the folder: "Home Lab" is `Projects/home-lab`. Names may use letters, digits, sp
 `_`; a few are reserved (`Base`, `Projects`, `Cache`, `Logs`, `Config`, `Archive`).
 
 Put Markdown notes (`.md`) anywhere in the project folder. Subfolders are fine, up to three
-levels deep.
+levels deep: `Knowledge/router/notes.md` is read, a folder below `router/` is not.
+
+### What goes where
+
+The model reads every folder the same way (see [What the model reads](#what-the-model-reads)),
+so the names are there to keep your notes in order. This layout works well:
+
+| Where | What to put there |
+|---|---|
+| `Base/` | Short facts every project needs: about you, your systems, your habits. |
+| `README.md` | One paragraph on what the project is and its goal. The app writes it from the description you give. |
+| `Knowledge/` | Your own notes, decisions and how-tos. The heart of what the model knows about the project. |
+| `Specs/` | Plans and requirements for work in progress. |
+| `Resources/` | Reference material you copied in, such as excerpts of documentation or a config file, saved as `.md`. |
+| `Session/` | Leave it to the app: it saves chat notes and the chat's permissions (`permissions.toml`) here. |
+
+Two things follow from how the model reads them:
+
+- **Only `.md` files count.** PDFs, Word files, images and plain `.txt` are ignored; convert
+  what you want the model to read to Markdown.
+- **Everything shares one context budget.** The project's notes are taken first, `README.md`
+  and `Knowledge` ahead of the rest; Base and granted notes get the room that is left, and a
+  note that does not fit is cut.
+- **Leave out the Base notes a project doesn't need.** On the project's **Overview**, next to
+  **Base**, **Manage…** shows Base as a tree of folders and notes. Uncheck a whole folder or
+  single notes, then **Save**: the project's chats and search no longer read them, while other
+  projects still do. It is saved as `base_exclude` in the project's `project.toml`, for example
+  `base_exclude = ["Fedora", "Identity/old.md"]`. Keep `Base` short, and keep `Resources`
+  to the excerpts you need rather than whole manuals.
 
 ## Models
 
@@ -90,6 +121,12 @@ ollama pull qwen3:8b
   now is asked.
 - **The workspace default:** shown in **Configuration**, set as `default_model` in
   `Config/workspace.toml`.
+
+**Context window.** Each chat asks Ollama to run the model with a 32,768-token window, or the
+model's largest window if that is smaller. A model whose Modelfile sets `num_ctx` gets that
+instead. A larger window needs more memory: if a model no longer loads or gets slow, set a
+smaller one for the project in its `project.toml`, for example `context_window = 8192` (or a
+larger one, up to what the model supports).
 
 A model you built with your own instructions (an Ollama Modelfile with a `SYSTEM` prompt, such
 as a security advisor) keeps them: the chat shows "the model's own instructions are kept", and
@@ -197,6 +234,13 @@ On a project's **Chat**, **Start session**. AI Workspace starts Ollama if it is 
 - **Replies** appear as they are written and are formatted (headings, lists, tables, code).
   Links and images in a reply are shown as text and never opened, so nothing reaches the
   internet.
+- **Your messages** can use `**bold**`, `_italic_` (or `*italic*`) and `` `code` ``. The
+  message box shows the formatting as you type, with the markers dimmed, and the sent message
+  shows it without them. Anything else, such as `#` or `1.` at the start of a line, a link or
+  `$5`, stays as you typed it.
+- **Math** the model writes in LaTeX is typeset: `$…$` within a line (`A $\rightarrow$ B`
+  shows an arrow) and `$$…$$` on lines of its own. Dollar amounts such as "$5 and $10" stay
+  text, and LaTeX that cannot be read is shown as written. The fonts come with the app.
 - **Scrolling:** while you are at the end of the conversation, it follows a reply as it is
   written. Scroll up to read and it stays where you are, also when the reply finishes; scroll
   back down to the end, or send a message, and it follows again.
@@ -220,7 +264,8 @@ Ending a chat also ends any temporary permissions you gave during it.
 
 The model never opens files itself; AI Workspace gives it a selection with each message:
 
-- Markdown notes in `Base` and in the selected project (its whole folder);
+- Markdown notes in `Base` and in the selected project (its whole folder: `Knowledge`,
+  `Specs`, `Resources`, `Session` and the top level alike), up to three levels deep;
 - notes you granted for this chat (see [Permissions](#permissions)).
 
 Only `.md` files are read. Names that look like secrets are never read, even when granted:
@@ -228,8 +273,12 @@ anything with `password`, `secret` or `token` in its name, key files such as `id
 `*.pem`, `.env` files, and anything in a folder with such a name. Rename a note if it is
 skipped by mistake.
 
-How much fits depends on the model's context window. The most relevant notes for your question
-come first; a note that does not fit whole is cut and marked.
+How much fits depends on the context window the chat runs the model with: 32,768 tokens, or
+less if the model supports less (see [Models](#models)). The context list shows it. The project
+comes first: its `README.md`, then `Knowledge`, then the rest of the project, then `Session`
+notes, and only then `Base` and granted notes. Within each, the notes most relevant to your
+question come first; a note that does not fit whole is cut and marked.
+If a reply stops because the window filled up, the chat keeps it and says it was cut off.
 
 The conversation itself is sent with every message too. When a long chat no longer fits, the
 model gets the latest messages and the oldest ones are left out; the chat says so when that
@@ -254,15 +303,24 @@ read.
 
 ## Archive, clone, rename and delete
 
-All four are in a project's right-click menu and on its **Overview**.
+All four are in a project's menu (right-click or **⋯** in the sidebar) and on its
+**Overview**.
+
+To change a project's **description**, point at it on the Overview and click ✎, or
+double-click it; Shift+Enter starts a new line and Enter saves. It changes `description` in
+`project.toml`; the project's `README.md` is yours and stays as it is. The next chat starts
+from the new description.
 
 - **Archive** moves the project, unchanged, to `Projects/Archive/`. Find it under
   **Archived (N)** and **Restore** it when you need it again.
 - **Clone** copies the project, notes and past sessions included, into a new project such as
   "Home Lab (Clone)". The copy starts without temporary permissions.
-- **Rename…** changes the name and the folder together; the dialog shows the new folder before
-  you save. Archived projects are restored before renaming.
-- **Delete…** asks first, then moves the project to the Trash, where the Files app can restore
+- **Rename** turns the name into a text box, on the Overview or in the sidebar (double-clicking
+  the name, or the ✎ that shows when you point at it on the Overview, does the same). The name
+  and the folder change together; the line under the box shows the new folder before you save.
+  Enter or clicking elsewhere saves, Escape cancels. Archived projects are restored before
+  renaming.
+- **Delete** asks first, then moves the project to the Trash, where the Files app can restore
   it. GNOME can empty the Trash after 30 days: Settings → Privacy & Security → File History &
   Trash. If a drive has no Trash, a second warning offers to erase the project permanently.
   On Windows the project goes to the Recycle Bin, where **Restore** puts it back.

@@ -174,8 +174,11 @@ pub fn prompt_for_chat_message() -> Result<Option<String>> {
     }
 }
 
-pub fn render_ai_response(content: &str) {
+pub fn render_ai_response(content: &str, cut_off: bool) {
     outln!("[AI] {content}");
+    if cut_off {
+        outln!("[The reply was cut off: the model's context window was full.]");
+    }
     outln!();
 }
 

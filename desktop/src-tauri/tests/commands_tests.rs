@@ -233,6 +233,46 @@ fn a_projects_model_is_set_and_cleared_from_the_app() {
 }
 
 #[test]
+fn base_notes_are_left_out_and_back_in_from_the_app() {
+    let engine = test_engine("base-exclude");
+    commands::init(&engine).expect("init should succeed");
+    commands::create_project(&engine, "Security", None).expect("project should be created");
+
+    std::fs::write(engine.paths().base.join("Fedora").join("dnf.md"), "# dnf\n").expect("note");
+    let files = commands::base_files(&engine).expect("files");
+    assert!(files.contains(&"Fedora/dnf.md".to_string()), "{files:?}");
+    let set =
+        commands::set_base_exclusions(&engine, "security", &["Fedora".to_string()]).expect("set");
+    assert_eq!(set.base_exclude, ["Fedora"]);
+    let cleared = commands::set_base_exclusions(&engine, "security", &[]).expect("clear");
+    assert!(cleared.base_exclude.is_empty());
+    commands::set_base_exclusions(&engine, "security", &["../Projects".to_string()])
+        .expect_err("outside Base is refused");
+
+    let _ = std::fs::remove_dir_all(&engine.paths().root);
+}
+
+#[test]
+fn the_description_is_changed_and_the_list_shows_display_names() {
+    let engine = test_engine("description");
+    commands::init(&engine).expect("init should succeed");
+    commands::create_project(&engine, "Home Lab", Some("Old")).expect("project should be created");
+
+    let changed =
+        commands::set_project_description(&engine, "home-lab", "Switches and VLANs").expect("set");
+    assert_eq!(changed.description, "Switches and VLANs");
+    let status = commands::status(&engine).expect("status");
+    let listed = status
+        .projects
+        .iter()
+        .find(|p| p.name == "home-lab")
+        .expect("listed");
+    assert_eq!(listed.display_name, "Home Lab");
+
+    let _ = std::fs::remove_dir_all(&engine.paths().root);
+}
+
+#[test]
 fn notes_are_saved_on_request_and_drafting_needs_a_session() {
     let engine = test_engine("notes");
     commands::init(&engine).expect("init should succeed");

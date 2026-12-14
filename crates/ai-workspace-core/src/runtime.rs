@@ -43,6 +43,32 @@ struct ChatRequest<'a> {
     model: &'a str,
     messages: &'a [ChatMessage],
     stream: bool,
+    #[serde(skip_serializing_if = "ChatOptions::is_empty")]
+    options: ChatOptions,
+}
+
+/// Options sent with a chat request (Ollama's `options`). Empty options are not sent, so the
+/// model's own settings apply.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct ChatOptions {
+    /// The context window to run the model with, in tokens (ADR-0023).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub num_ctx: Option<u32>,
+}
+
+impl ChatOptions {
+    fn is_empty(&self) -> bool {
+        self.num_ctx.is_none()
+    }
+}
+
+/// A whole chat reply, and whether it ended early because the window was full.
+#[derive(Debug, Clone)]
+pub struct ChatReply {
+    pub message: ChatMessage,
+    /// `true` when Ollama stopped the reply because the context window was full
+    /// (`done_reason` `length`), so the text ends mid-answer (ADR-0023).
+    pub cut_off: bool,
 }
 
 /// One line of a streamed chat reply.
@@ -78,6 +104,9 @@ struct ShowResponse {
     parameters: Option<String>,
     #[serde(default)]
     modelfile: Option<String>,
+    /// The model's metadata; `<arch>.context_length` is its largest window.
+    #[serde(default)]
+    model_info: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +127,9 @@ pub struct ModelInfo {
     pub system: Option<String>,
     /// The model's context window in tokens (`num_ctx`), if its Modelfile sets one.
     pub num_ctx: Option<u32>,
+    /// The largest window the model supports, in tokens (`<arch>.context_length` in
+    /// `model_info`), if Ollama reports it.
+    pub max_window: Option<u32>,
 }
 
 impl ModelInfo {
@@ -121,7 +153,20 @@ impl ModelInfo {
                 }
             })
         });
-        Self { system, num_ctx }
+        let max_window = response.model_info.as_ref().and_then(|info| {
+            info.iter().find_map(|(key, value)| {
+                if key.ends_with(".context_length") {
+                    value.as_u64().and_then(|tokens| u32::try_from(tokens).ok())
+                } else {
+                    None
+                }
+            })
+        });
+        Self {
+            system,
+            num_ctx,
+            max_window,
+        }
     }
 }
 
@@ -397,24 +442,40 @@ impl RuntimeManager {
         messages: &[ChatMessage],
         on_piece: &mut dyn FnMut(&str),
     ) -> Result<ChatMessage> {
-        stream_chat(base_url, model, messages, PIECE_TIMEOUT, on_piece)
+        self.stream_chat(base_url, model, messages, ChatOptions::default(), on_piece)
+            .map(|reply| reply.message)
+    }
+
+    /// Like [`Self::stream_chat_message`], sending `options` with the request and returning
+    /// whether the reply was cut off because the window was full.
+    pub fn stream_chat(
+        &self,
+        base_url: &str,
+        model: &str,
+        messages: &[ChatMessage],
+        options: ChatOptions,
+        on_piece: &mut dyn FnMut(&str),
+    ) -> Result<ChatReply> {
+        stream_chat_with_wait(base_url, model, messages, options, PIECE_TIMEOUT, on_piece)
     }
 }
 
-/// [`RuntimeManager::stream_chat_message`] with the wait for each next piece given, so the
-/// tests can show a long answer and a stalled one without waiting minutes.
-fn stream_chat(
+/// [`RuntimeManager::stream_chat`] with the wait for each next piece given, so the tests can
+/// show a long answer and a stalled one without waiting minutes.
+fn stream_chat_with_wait(
     base_url: &str,
     model: &str,
     messages: &[ChatMessage],
+    options: ChatOptions,
     piece_timeout: Duration,
     on_piece: &mut dyn FnMut(&str),
-) -> Result<ChatMessage> {
+) -> Result<ChatReply> {
     let failed = |reason: String| AppError::RuntimeRequestFailed(reason);
     let request_body = ChatRequest {
         model,
         messages,
         stream: true,
+        options,
     };
     let body_bytes = serde_json::to_vec(&request_body).map_err(|e| failed(e.to_string()))?;
 
@@ -440,6 +501,7 @@ fn stream_chat(
             piece_timeout.as_secs()
         ))
     };
+
     let mut content = String::new();
     let mut role = "assistant".to_string();
     for line in BufReader::new(response.into_body().into_reader()).lines() {
@@ -476,7 +538,10 @@ fn stream_chat(
                     _ => "the model returned an empty reply".to_string(),
                 }));
             }
-            return Ok(ChatMessage { role, content });
+            return Ok(ChatReply {
+                message: ChatMessage { role, content },
+                cut_off: chunk.done_reason.as_deref() == Some("length"),
+            });
         }
     }
     Err(failed(
@@ -866,15 +931,16 @@ mod tests {
             Duration::from_millis(300),
             Duration::ZERO,
         );
-        let reply = stream_chat(
+        let reply = stream_chat_with_wait(
             &base_url,
             "sec",
             &user(),
+            ChatOptions::default(),
             Duration::from_millis(500),
             &mut |_| {},
         )
         .expect("a long answer should not time out");
-        assert_eq!(reply.content, "One two three four");
+        assert_eq!(reply.message.content, "One two three four");
     }
 
     #[test]
@@ -887,10 +953,11 @@ mod tests {
         );
         let started = Instant::now();
         let mut pieces = Vec::new();
-        let result = stream_chat(
+        let result = stream_chat_with_wait(
             &base_url,
             "sec",
             &user(),
+            ChatOptions::default(),
             Duration::from_secs(1),
             &mut |piece| pieces.push(piece.to_string()),
         );

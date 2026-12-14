@@ -53,9 +53,11 @@ fn gated_command(operation: GatedOperation) -> String {
         GatedOperation::ProjectCreate => "project create",
         GatedOperation::ProjectShow => "project show",
         GatedOperation::ProjectSetModel => "project set-model",
-        // Cloning and renaming are desktop actions (ADR-0015); the command line never runs
-        // these gates.
+        // Cloning, renaming, leaving out Base notes and changing the description are desktop
+        // actions (ADR-0015, ADR-0023, spec 014); the command line never runs these gates.
         GatedOperation::ProjectClone => "project clone",
+        GatedOperation::ProjectSetBaseExclude => "project base-exclude",
+        GatedOperation::ProjectSetDescription => "project set-description",
         GatedOperation::ProjectRename => "project rename",
         GatedOperation::PermissionGrant => "permission grant",
         GatedOperation::PermissionRevoke => "permission revoke",
@@ -212,7 +214,7 @@ fn run_session(engine: &Engine) -> Result<()> {
         // same way `exit` does.
         while let Ok(Some(message)) = ui::prompt_for_chat_message() {
             match session.send(&message) {
-                Ok(reply) => ui::render_ai_response(&reply),
+                Ok(reply) => ui::render_ai_response(&reply, session.last_reply_cut_off()),
                 Err(error) => ui::render_chat_error(&error.to_string()),
             }
         }

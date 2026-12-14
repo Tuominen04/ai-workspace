@@ -41,6 +41,7 @@ export const FIXTURE = {
       specs_dir: "Specs",
       resources_dir: "Resources",
       session_dir: "Session",
+      base_exclude: [],
     },
   },
   validation: {
@@ -107,7 +108,7 @@ export const FIXTURE = {
     session_files: [],
     granted_files: ["/home/me/Documents/Security/router-hardening-notes.md"],
     skipped_files: ["/home/me/AI/Projects/security/Knowledge/wifi-password.md"],
-    budget: "12288 bytes of workspace text, from the model's 8192-token window",
+    budget: "12288 bytes of workspace text, from the chat's 8192-token window",
     truncated_files: ["/home/me/AI/Projects/security/Knowledge/history.md (11800 of 26000 bytes shown)"],
   },
 };
@@ -138,8 +139,9 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
         workspace_status: () => ({
           ...fixture.status,
           initialized: window.__initialized ?? fixture.status.initialized,
-          projects: [...projects],
-          archived: [...archived],
+          // Listed by display name, the folder name when the stub has no details for it.
+          projects: projects.map((p) => ({ ...p, display_name: fixture.details[p.name]?.display_name ?? p.name })),
+          archived: archived.map((p) => ({ ...p, display_name: fixture.details[p.name]?.display_name ?? p.name })),
         }),
         // Archive and restore move a project between the two lists; a taken name is refused.
         project_archive: ({ name }) => {
@@ -186,7 +188,8 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           const path = `/home/me/AI/Projects/${slug}`;
           projects.push({ name: slug, path });
           const source = fixture.details[name] ?? fixture.details.security;
-          fixture.details[slug] = { ...source, name: slug, path, display_name: `${source.display_name} (Clone)` };
+          const shown = fixture.details[name]?.display_name ?? name;
+          fixture.details[slug] = { ...source, name: slug, path, display_name: `${shown} (Clone)` };
           return fixture.details[slug];
         },
         project_restore: ({ name }) => {
@@ -240,6 +243,23 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           return fixture.details[slug];
         },
         models_installed: () => ["qwen3.6:latest", "sec:latest"],
+        workspace_base_files: () => [
+          "Common/conventions.md",
+          "Development/rust.md",
+          "Fedora/dnf.md",
+          "Fedora/old/f39.md",
+          "Fedora/selinux.md",
+          "Identity/about-me.md",
+          "Linux/systemd.md",
+        ],
+        project_set_description: ({ name, description }) => {
+          fixture.details[name] = { ...fixture.details[name], description: description.trim() };
+          return fixture.details[name];
+        },
+        project_set_base_exclude: ({ name, entries }) => {
+          fixture.details[name] = { ...fixture.details[name], base_exclude: entries };
+          return fixture.details[name];
+        },
         project_set_model: ({ name, model }) => {
           if (model && /\s/.test(model))
             return Promise.reject({ kind: "InvalidModelName", message: `invalid model name '${model}'` });
@@ -283,7 +303,7 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
             });
           }
           const text = message.includes("rules")
-            ? "## My Rules (short version)\n\n1. **Exact Fedora commands** – `dnf`, `systemctl`, `firewall-cmd`. Each one gets a one-line explanation.\n2. **Warn before destructive actions** – back up first, here's how to undo.\n3. **Smallest fix wins** – I won't suggest `setenforce 0`.\n\n---\n\n### What I *can't* do\n\n- See your filesystem, processes, or network.\n- Run commands for you.\n\nReady when you are. Paste a config, a `journalctl` snippet or an `ss -tlnp` dump."
+            ? "## My Rules (short version)\n\n1. **Exact Fedora commands** – `dnf`, `systemctl`, `firewall-cmd`. Each one gets a one-line explanation.\n2. **Warn before destructive actions** – back up first, here's how to undo.\n3. **Smallest fix wins** – I won't suggest `setenforce 0`.\n\n---\n\n### What I *can't* do\n\n- See your filesystem, processes, or network.\n- Run commands for you.\n\nA rule of thumb: backup $\\rightarrow$ change $\\rightarrow$ verify. A spare disk costs $5 to $10 a month.\n\n$$\nx^2 + y^2 = z^2\n$$\n\nReady when you are. Paste a config, a `journalctl` snippet or an `ss -tlnp` dump."
             : `You asked: ${message}`;
           // Streamed in a few pieces, as Ollama does; slower for "slowly" so a check can watch.
           const size = Math.ceil(text.length / 4);
@@ -294,6 +314,8 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           return stream(onPiece, pieces, message.includes("slowly") ? 300 : 30).then((reply) => ({
             text: reply,
             left_out_exchanges: window.__leftOut ?? 0,
+            // "cut short" stands for a reply that stopped because the window was full.
+            cut_off: message.includes("cut short"),
             session,
           }));
         },
