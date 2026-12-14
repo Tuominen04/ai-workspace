@@ -61,10 +61,13 @@ export function folderFor(name: string): string | null {
   return trimmed.toLowerCase().split(/\s+/).join("-");
 }
 
-/** The hint under a project name being edited: which folder it becomes, or what is refused. */
-export function renameHint(folder: string, draft: string): string {
+/**
+ * The hint under a project name being edited: which folder it becomes, or what is refused;
+ * nothing while the folder stays as it is.
+ */
+export function renameHint(folder: string, draft: string): string | null {
   const next = folderFor(draft);
   if (next === null) return "Letters, digits, spaces, - and _ only.";
-  if (next === folder) return "The folder stays the same; only the shown name changes.";
+  if (next === folder) return null;
   return `The folder becomes Projects/${next}. An open chat in it is ended.`;
 }

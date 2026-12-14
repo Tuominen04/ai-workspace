@@ -69,13 +69,11 @@ describe("small helpers", () => {
 });
 
 describe("renameHint", () => {
-  it("says which folder a name becomes, or that it stays", () => {
+  it("says which folder a name becomes, and nothing while it stays", () => {
     expect(renameHint("security", "Home Security")).toBe(
       "The folder becomes Projects/home-security. An open chat in it is ended.",
     );
-    expect(renameHint("security", "Security")).toBe(
-      "The folder stays the same; only the shown name changes.",
-    );
+    expect(renameHint("security", "Security")).toBeNull();
     expect(renameHint("security", "lab/ok")).toBe("Letters, digits, spaces, - and _ only.");
   });
 });
