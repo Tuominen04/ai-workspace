@@ -177,12 +177,9 @@ fn a_project_can_leave_base_folders_out_of_its_context_and_search() {
         .create_project("Other", None)
         .expect("project")
         .project;
-    assert!(
-        engine
-            .base_folders()
-            .expect("folders")
-            .contains(&"Fedora".to_string())
-    );
+    let files = engine.base_files().expect("files");
+    assert!(files.contains(&"Fedora/dnf.md".to_string()), "{files:?}");
+    assert!(files.contains(&"Common/fw.md".to_string()), "{files:?}");
 
     let (_, metadata) = engine
         .set_base_exclusions("router", &["Fedora/".to_string(), "Fedora".to_string()])
@@ -213,6 +210,14 @@ fn a_project_can_leave_base_folders_out_of_its_context_and_search() {
     let context =
         build_context_snapshot(engine.paths(), Some(&other), Some("firewall")).expect("context");
     assert!(context.base_files.iter().any(|p| p.ends_with("dnf.md")));
+
+    engine
+        .set_base_exclusions("router", &["Common/fw.md".to_string()])
+        .expect("a single file can be left out");
+    assert!(found("router"), "the rest of Base is read again");
+    let context =
+        build_context_snapshot(engine.paths(), Some(&router), Some("firewall")).expect("context");
+    assert!(!context.base_files.iter().any(|p| p.ends_with("fw.md")));
 
     engine
         .set_base_exclusions("router", &[])

@@ -12,4 +12,4 @@ One pull request per area, in this order.
    - Tests: `runtime_tests.rs` (max window read, `options` sent, `length` flagged), `session` unit tests for the window choice, the 1.0 fixture still reads.
    - Docs: user guide (window, `context_window`), `docs/workspace-format.md`, `docs/context-builder.md`, CHANGELOG, ADR-0023.
 2. **Project first** (User Story 2): `context.rs` orders by tier, then relevance; tests in `context_tests.rs`; user guide.
-3. **Base exclusions** (User Story 3): `base_exclude` in `ProjectMetadata`, applied in `readable_sources`; `Engine::base_folders` and `Engine::set_base_exclusions` (gated, refuses entries outside Base) with desktop commands; one checkbox per Base folder on Overview; tests; docs.
+3. **Base exclusions** (User Story 3): `base_exclude` in `ProjectMetadata`, applied in `readable_sources`; `Engine::base_files` (the same scan as the context) and `Engine::set_base_exclusions` (gated, refuses entries outside Base) with desktop commands; a **Manage…** dialog on Overview with Base as a tree; tests; docs.

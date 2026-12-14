@@ -26,8 +26,9 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ### Added
 
-- A project can leave out Base folders it doesn't need: uncheck them under **Base** on its
-  Overview (saved as `base_exclude` in `project.toml`).
+- A project can leave out Base folders or single notes it doesn't need: **Manage…** next to
+  **Base** on its Overview shows Base as a tree to choose from (saved as `base_exclude` in
+  `project.toml`).
 
 ## [1.2.0] - 2026-12-07
 

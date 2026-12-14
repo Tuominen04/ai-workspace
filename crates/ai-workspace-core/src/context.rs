@@ -398,6 +398,29 @@ pub fn readable_sources(
     Ok(readable)
 }
 
+/// The Markdown files in `Base/` that a context may read, as paths relative to it with `/`
+/// between parts, sorted: what a project can leave out (ADR-0023). The same scan as
+/// [`readable_sources`], so names that look like secrets are not listed.
+pub fn base_markdown_files(paths: &WorkspacePaths) -> Result<Vec<String>> {
+    let base = paths.base_knowledge_path();
+    if !base.is_dir() {
+        return Ok(Vec::new());
+    }
+    let scan = scan_markdown_files(base, DEFAULT_SCOPE_DEPTH)?;
+    let mut files: Vec<String> = scan
+        .files
+        .iter()
+        .map(|file| {
+            file.components()
+                .map(|part| part.as_os_str().to_string_lossy().to_string())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
 pub fn collect_context_sources(root: &Path, max_depth: usize) -> Result<Vec<PathBuf>> {
     collect_markdown_files(root, max_depth)
 }

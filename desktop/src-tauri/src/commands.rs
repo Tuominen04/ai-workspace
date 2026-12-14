@@ -191,9 +191,9 @@ pub fn set_base_exclusions(
     Ok(ProjectDetails::new(&project, &metadata))
 }
 
-/// The folders directly in Base, which a project can leave out.
-pub fn base_folders(engine: &Engine) -> Outcome<Vec<String>> {
-    Ok(engine.base_folders()?)
+/// The Markdown files in Base a project can leave out, relative to Base with `/`.
+pub fn base_files(engine: &Engine) -> Outcome<Vec<String>> {
+    Ok(engine.base_files()?)
 }
 
 /// The models Ollama has installed, to suggest when choosing one. Empty when Ollama is not
@@ -612,8 +612,8 @@ pub async fn project_set_base_exclude(
 }
 
 #[tauri::command]
-pub async fn workspace_base_folders(choice: Choice<'_>) -> Outcome<Vec<String>> {
-    base_folders(&resolve(&choice)?)
+pub async fn workspace_base_files(choice: Choice<'_>) -> Outcome<Vec<String>> {
+    base_files(&resolve(&choice)?)
 }
 
 #[tauri::command]

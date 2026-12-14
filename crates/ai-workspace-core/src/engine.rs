@@ -143,10 +143,11 @@ impl Engine {
         set_project_model(&self.paths, &config, name, model)
     }
 
-    /// The folders directly in `Base/`, which a project can leave out (ADR-0023).
-    pub fn base_folders(&self) -> Result<Vec<String>> {
+    /// The Markdown files in `Base/` a context may read, relative to it with `/` between
+    /// parts: what a project can leave out, file by file or by folder (ADR-0023).
+    pub fn base_files(&self) -> Result<Vec<String>> {
         self.require_workspace()?;
-        crate::workspace::base_folders(&self.paths)
+        crate::context::base_markdown_files(&self.paths)
     }
 
     /// Sets which folders or files under `Base/` project `name` leaves out of its context and

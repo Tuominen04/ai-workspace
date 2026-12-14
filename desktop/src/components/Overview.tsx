@@ -5,6 +5,7 @@ import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
 import { modelPlaces, trashWords } from "../lib/system";
 import { counted, dateText } from "../lib/words";
+import { BaseDialog } from "./BaseDialog";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
 
@@ -268,9 +269,8 @@ function ProjectOverview({
 }
 
 /**
- * Which Base folders the project's chats and search read (ADR-0023): one checkbox per folder,
- * saved at once in the project's `project.toml` as `base_exclude`. Entries that are not a
- * folder of Base (a file, or one written by hand) are listed and kept.
+ * Which Base notes the project's chats and search read (ADR-0023): a one-line summary, and
+ * Manage… to choose them in a dialog.
  */
 function BaseSetting({
   project,
@@ -281,45 +281,36 @@ function BaseSetting({
   excluded: string[];
   onChanged: () => void;
 }) {
-  const [folders] = useLoad(() => engine.workspace.baseFolders(), project);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<FailureInfo | null>(null);
-
-  async function toggle(folder: string, include: boolean) {
-    setBusy(true);
-    setFailure(null);
-    const next = include ? excluded.filter((entry) => entry !== folder) : [...excluded, folder];
-    try {
-      await engine.project.setBaseExclude(project, next);
-      onChanged();
-    } catch (thrown) {
-      setFailure(failureOf(thrown));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (folders.state === "loading") return <span className="muted">Loading…</span>;
-  if (folders.state === "failed") return <Failure message={folders.message} kind={folders.kind} />;
-  const others = excluded.filter((entry) => !folders.value.includes(entry));
+  const [managing, setManaging] = useState(false);
+  const close = useCallback(() => setManaging(false), []);
+  const saved = useCallback(() => {
+    setManaging(false);
+    onChanged();
+  }, [onChanged]);
+  const shown = excluded.slice(0, 3).join(", ");
+  const more = excluded.length > 3 ? ` and ${excluded.length - 3} more` : "";
   return (
-    <fieldset className="base-folders" aria-label="Base folders this project reads">
-      {folders.value.length === 0 && <span className="muted">Base has no folders.</span>}
-      {folders.value.map((folder) => (
-        <label key={folder} className="row">
-          <input
-            type="checkbox"
-            checked={!excluded.includes(folder)}
-            disabled={busy}
-            onChange={(event) => void toggle(folder, event.target.checked)}
-          />
-          {folder}
-        </label>
-      ))}
-      {others.length > 0 && <p className="muted small">Also left out: {others.join(", ")}.</p>}
-      <p className="muted small">Unchecked folders are left out of this project's chats and search.</p>
-      {failure && <Failure message={failure.message} kind={failure.kind} />}
-    </fieldset>
+    <span className="row">
+      {excluded.length === 0 ? (
+        <span>all of Base</span>
+      ) : (
+        <span title={excluded.join("\n")}>
+          all of Base except {shown}
+          {more}
+        </span>
+      )}
+      <button type="button" className="quiet small-button" onClick={() => setManaging(true)}>
+        Manage…
+      </button>
+      {managing && (
+        <BaseDialog
+          project={project}
+          excluded={excluded}
+          onSaved={saved}
+          onCancel={close}
+        />
+      )}
+    </span>
   );
 }
 

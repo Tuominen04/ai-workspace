@@ -577,25 +577,6 @@ pub fn set_project_model(
     Ok((project, metadata))
 }
 
-/// The folders directly in `Base/`, sorted by name: what a project can leave out (ADR-0023).
-/// Hidden folders and names that look like secrets are not listed; they are never read anyway.
-pub fn base_folders(paths: &WorkspacePaths) -> Result<Vec<String>> {
-    let base = paths.base_knowledge_path();
-    let entries = match fs::read_dir(base) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(map_path_error(base, error)),
-    };
-    let mut folders: Vec<String> = entries
-        .filter_map(|entry| entry.ok())
-        .filter(|entry| entry.path().is_dir())
-        .map(|entry| entry.file_name().to_string_lossy().to_string())
-        .filter(|name| !name.starts_with('.') && !looks_like_secret(name))
-        .collect();
-    folders.sort();
-    Ok(folders)
-}
-
 /// What a project leaves out of Base (`base_exclude` in its `project.toml`); nothing if the
 /// file cannot be read, so a broken project file never hides Base by mistake.
 pub fn project_base_exclusions(paths: &WorkspacePaths, project: &Project) -> Vec<String> {

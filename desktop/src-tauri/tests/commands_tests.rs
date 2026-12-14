@@ -233,13 +233,14 @@ fn a_projects_model_is_set_and_cleared_from_the_app() {
 }
 
 #[test]
-fn base_folders_are_left_out_and_back_in_from_the_app() {
+fn base_notes_are_left_out_and_back_in_from_the_app() {
     let engine = test_engine("base-exclude");
     commands::init(&engine).expect("init should succeed");
     commands::create_project(&engine, "Security", None).expect("project should be created");
 
-    let folders = commands::base_folders(&engine).expect("folders");
-    assert!(folders.contains(&"Fedora".to_string()), "{folders:?}");
+    std::fs::write(engine.paths().base.join("Fedora").join("dnf.md"), "# dnf\n").expect("note");
+    let files = commands::base_files(&engine).expect("files");
+    assert!(files.contains(&"Fedora/dnf.md".to_string()), "{files:?}");
     let set =
         commands::set_base_exclusions(&engine, "security", &["Fedora".to_string()]).expect("set");
     assert_eq!(set.base_exclude, ["Fedora"]);

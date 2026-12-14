@@ -130,8 +130,8 @@ export const engine = {
     /** While AI_WORKSPACE_HOME decides the folder: what Switch now would change, else null. */
     switchOffer: () => call<SwitchOffer | null>("workspace_switch_offer"),
     switchToSaved: () => call<SwitchDone>("workspace_switch_to_saved"),
-    /** The folders directly in Base, which a project can leave out. */
-    baseFolders: () => call<string[]>("workspace_base_folders"),
+    /** The Markdown files in Base a project can leave out, relative to Base with `/`. */
+    baseFiles: () => call<string[]>("workspace_base_files"),
   },
   project: {
     show: (name: string) => call<ProjectDetails>("project_show", { name }),
