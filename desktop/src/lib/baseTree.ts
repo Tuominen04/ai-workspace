@@ -41,7 +41,9 @@ export function filesUnder(folder: BaseFolder): string[] {
 
 /** Whether `entries` leave out `file`. */
 export function isExcluded(file: string, entries: string[]): boolean {
-  return entries.some((entry) => file === entry || file.startsWith(`${entry}/`));
+  return entries.some(
+    (entry) => file === entry || file.startsWith(`${entry}/`),
+  );
 }
 
 /**
@@ -49,12 +51,22 @@ export function isExcluded(file: string, entries: string[]): boolean {
  * entry, otherwise its files are listed one by one. Entries that name no file in Base (written
  * by hand, or for a note not there yet) are kept as they were.
  */
-export function entriesFor(root: BaseFolder, excluded: Set<string>, previous: string[]): string[] {
+export function entriesFor(
+  root: BaseFolder,
+  excluded: Set<string>,
+  previous: string[],
+): string[] {
   const all = filesUnder(root);
-  const kept = previous.filter((entry) => !all.some((file) => isExcluded(file, [entry])));
+  const kept = previous.filter(
+    (entry) => !all.some((file) => isExcluded(file, [entry])),
+  );
   const walk = (folder: BaseFolder): string[] => {
     const under = filesUnder(folder);
-    if (folder.path !== "" && under.length > 0 && under.every((file) => excluded.has(file)))
+    if (
+      folder.path !== "" &&
+      under.length > 0 &&
+      under.every((file) => excluded.has(file))
+    )
       return [folder.path];
     return [
       ...folder.folders.flatMap(walk),

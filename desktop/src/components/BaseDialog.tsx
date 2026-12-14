@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { buildTree, entriesFor, filesUnder, isExcluded, type BaseFolder } from "../lib/baseTree";
+import {
+  buildTree,
+  entriesFor,
+  filesUnder,
+  isExcluded,
+  type BaseFolder,
+} from "../lib/baseTree";
 import { engine, type ProjectDetails } from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
@@ -30,7 +36,9 @@ export function BaseDialog({ project, excluded, onSaved, onCancel }: Props) {
     const before = document.activeElement as HTMLElement | null;
     const focusable = () =>
       Array.from(
-        dialog.current?.querySelectorAll<HTMLElement>("button, input, [tabindex='0']") ?? [],
+        dialog.current?.querySelectorAll<HTMLElement>(
+          "button, input, [tabindex='0']",
+        ) ?? [],
       ).filter((element) => !element.hasAttribute("disabled"));
     focusable()[0]?.focus();
     const onKey = (event: KeyboardEvent) => {
@@ -48,7 +56,10 @@ export function BaseDialog({ project, excluded, onSaved, onCancel }: Props) {
       if (event.shiftKey && (document.activeElement === first || !inside)) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last || !inside)
+      ) {
         event.preventDefault();
         first.focus();
       }
@@ -62,7 +73,8 @@ export function BaseDialog({ project, excluded, onSaved, onCancel }: Props) {
 
   // Once the files arrive, move focus to the tree rather than leaving it on Cancel.
   useEffect(() => {
-    if (files.state === "ready") dialog.current?.querySelector<HTMLElement>(".base-tree input")?.focus();
+    if (files.state === "ready")
+      dialog.current?.querySelector<HTMLElement>(".base-tree input")?.focus();
   }, [files.state]);
 
   // On the page itself, so no ancestor can clip or offset the overlay.
@@ -77,11 +89,13 @@ export function BaseDialog({ project, excluded, onSaved, onCancel }: Props) {
       >
         <h2 id="base-title">Base notes for {project}</h2>
         <p className="muted small">
-          Unchecked notes and folders are left out of this project's chats and search. Other
-          projects still read them.
+          Unchecked notes and folders are left out of this project's chats and
+          search. Other projects still read them.
         </p>
         {files.state === "loading" && <p className="muted">Reading Base…</p>}
-        {files.state === "failed" && <Failure message={files.message} kind={files.kind} />}
+        {files.state === "failed" && (
+          <Failure message={files.message} kind={files.kind} />
+        )}
         {files.state === "ready" ? (
           <BaseForm
             project={project}
@@ -117,7 +131,9 @@ function BaseForm({
   onCancel: () => void;
 }) {
   const root = useMemo(() => buildTree(files), [files]);
-  const [left, setLeft] = useState(() => new Set(files.filter((f) => isExcluded(f, excluded))));
+  const [left, setLeft] = useState(
+    () => new Set(files.filter((f) => isExcluded(f, excluded))),
+  );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<FailureInfo | null>(null);
 
@@ -135,7 +151,12 @@ function BaseForm({
     setBusy(true);
     setFailure(null);
     try {
-      onSaved(await engine.project.setBaseExclude(project, entriesFor(root, left, excluded)));
+      onSaved(
+        await engine.project.setBaseExclude(
+          project,
+          entriesFor(root, left, excluded),
+        ),
+      );
     } catch (thrown) {
       setFailure(failureOf(thrown));
       setBusy(false);
@@ -149,7 +170,12 @@ function BaseForm({
       ) : (
         <ul className="base-tree" role="tree" aria-label="Base">
           {root.folders.map((folder) => (
-            <FolderItem key={folder.path} folder={folder} left={left} setAll={setAll} />
+            <FolderItem
+              key={folder.path}
+              folder={folder}
+              left={left}
+              setAll={setAll}
+            />
           ))}
           {root.files.map((file) => (
             <FileItem key={file} file={file} left={left} setAll={setAll} />
@@ -165,10 +191,20 @@ function BaseForm({
         <button type="button" onClick={() => void save()} disabled={busy}>
           {busy ? "Saving…" : "Save"}
         </button>
-        <button type="button" className="quiet" onClick={() => setAll(files, true)} disabled={busy}>
+        <button
+          type="button"
+          className="quiet"
+          onClick={() => setAll(files, true)}
+          disabled={busy}
+        >
           Read all
         </button>
-        <button type="button" className="quiet" onClick={onCancel} disabled={busy}>
+        <button
+          type="button"
+          className="quiet"
+          onClick={onCancel}
+          disabled={busy}
+        >
           Cancel
         </button>
       </div>
@@ -182,7 +218,11 @@ type ItemProps = {
   setAll: (paths: string[], read: boolean) => void;
 };
 
-function FolderItem({ folder, left, setAll }: ItemProps & { folder: BaseFolder }) {
+function FolderItem({
+  folder,
+  left,
+  setAll,
+}: ItemProps & { folder: BaseFolder }) {
   const under = useMemo(() => filesUnder(folder), [folder]);
   const leftOut = under.filter((file) => left.has(file)).length;
   const all = leftOut === 0;
@@ -214,13 +254,21 @@ function FolderItem({ folder, left, setAll }: ItemProps & { folder: BaseFolder }
             onChange={() => setAll(under, !all)}
           />
           <span className="folder-name">{folder.name}/</span>
-          <span className="muted small"> {countText(under.length, leftOut)}</span>
+          <span className="muted small">
+            {" "}
+            {countText(under.length, leftOut)}
+          </span>
         </label>
       </div>
       {open && (
         <ul role="group">
           {folder.folders.map((child) => (
-            <FolderItem key={child.path} folder={child} left={left} setAll={setAll} />
+            <FolderItem
+              key={child.path}
+              folder={child}
+              left={left}
+              setAll={setAll}
+            />
           ))}
           {folder.files.map((file) => (
             <FileItem key={file} file={file} left={left} setAll={setAll} />
@@ -237,7 +285,12 @@ function FileItem({ file, left, setAll }: ItemProps & { file: string }) {
   return (
     <li role="treeitem" aria-selected={false}>
       <label className="base-row file">
-        <input type="checkbox" checked={read} aria-label={file} onChange={() => setAll([file], !read)} />
+        <input
+          type="checkbox"
+          checked={read}
+          aria-label={file}
+          onChange={() => setAll([file], !read)}
+        />
         {name}
       </label>
     </li>

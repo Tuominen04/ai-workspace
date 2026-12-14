@@ -253,6 +253,26 @@ fn base_notes_are_left_out_and_back_in_from_the_app() {
 }
 
 #[test]
+fn the_description_is_changed_and_the_list_shows_display_names() {
+    let engine = test_engine("description");
+    commands::init(&engine).expect("init should succeed");
+    commands::create_project(&engine, "Home Lab", Some("Old")).expect("project should be created");
+
+    let changed =
+        commands::set_project_description(&engine, "home-lab", "Switches and VLANs").expect("set");
+    assert_eq!(changed.description, "Switches and VLANs");
+    let status = commands::status(&engine).expect("status");
+    let listed = status
+        .projects
+        .iter()
+        .find(|p| p.name == "home-lab")
+        .expect("listed");
+    assert_eq!(listed.display_name, "Home Lab");
+
+    let _ = std::fs::remove_dir_all(&engine.paths().root);
+}
+
+#[test]
 fn notes_are_saved_on_request_and_drafting_needs_a_session() {
     let engine = test_engine("notes");
     commands::init(&engine).expect("init should succeed");

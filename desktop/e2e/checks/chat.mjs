@@ -10,7 +10,7 @@ await page.goto(URL);
 
 check("the whole workspace has no Chat tab", (await page.getByRole("tab", { name: "Chat" }).count()) === 0);
 
-await page.getByRole("button", { name: "security" }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
 await page.getByRole("heading", { name: "Chat · security" }).waitFor();
 check("the session shows the runtime and its context", (await page.locator(".context summary").textContent()).includes("4 context files"));
@@ -44,10 +44,10 @@ await page.getByRole("tab", { name: /^Chat/ }).click();
 check("a reply that arrived on another tab is shown", (await page.locator(".line.ai").allTextContents()).some((t) => t.includes("Second question")));
 
 // The session also survives looking at the whole workspace, and the sidebar marks its project.
-check("the sidebar marks the project with the open session", (await page.getByRole("button", { name: "security" }).locator(".dot").count()) === 1);
+check("the sidebar marks the project with the open session", (await page.getByRole("button", { name: /^Security/ }).first().locator(".dot").count()) === 1);
 await page.getByRole("button", { name: "Whole workspace" }).click();
 check("the chat is hidden on the whole workspace", !(await page.getByRole("heading", { name: "Chat · security" }).isVisible()));
-await page.getByRole("button", { name: "security" }).click();
+await page.getByRole("button", { name: /^Security/ }).first().click();
 check("going back to the project shows the same session", await page.getByRole("heading", { name: "Chat · security" }).isVisible());
 check("and the same conversation", (await page.locator(".line.ai").allTextContents()).some((t) => t.includes("Second question")));
 

@@ -10,12 +10,12 @@
 
 use crate::dto::{
     ChatReply, CommandError, GrantDone, InitDone, NoteSaved, PermissionPage, ProjectDeleted,
-    ProjectDetails, ProjectMoved, ProjectRenamed, RevokeDone, RootSaved, SearchResults,
-    SessionClosed, SessionInfo, SwitchDone, SwitchOffer, Validation, WorkspaceSettings,
-    WorkspaceStatus,
+    ProjectDetails, ProjectMoved, ProjectRenamed, ProjectSummary, RevokeDone, RootSaved,
+    SearchResults, SessionClosed, SessionInfo, SwitchDone, SwitchOffer, Validation,
+    WorkspaceSettings, WorkspaceStatus,
 };
 use ai_workspace_core::paths::RootSource;
-use ai_workspace_core::workspace::{Deleted, PermissionViewOptions};
+use ai_workspace_core::workspace::{Deleted, PermissionViewOptions, Project};
 use ai_workspace_core::{Engine, Session};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, TryLockError};
@@ -109,13 +109,14 @@ pub fn status(engine: &Engine) -> Outcome<WorkspaceStatus> {
             engine.root_source(),
         ));
     }
-    let projects = engine.projects()?;
-    let archived = engine.archived_projects()?;
+    let summary = |project: &Project| ProjectSummary::new(project, engine.display_name(project));
+    let projects = engine.projects()?.iter().map(summary).collect();
+    let archived = engine.archived_projects()?.iter().map(summary).collect();
     Ok(WorkspaceStatus::new(
         engine.paths(),
         engine.root_source(),
-        &projects,
-        &archived,
+        projects,
+        archived,
     ))
 }
 
@@ -178,6 +179,16 @@ pub fn set_project_model(
     model: Option<&str>,
 ) -> Outcome<ProjectDetails> {
     let (project, metadata) = engine.set_project_model(name, model)?;
+    Ok(ProjectDetails::new(&project, &metadata))
+}
+
+/// Sets a project's description in its `project.toml`.
+pub fn set_project_description(
+    engine: &Engine,
+    name: &str,
+    description: &str,
+) -> Outcome<ProjectDetails> {
+    let (project, metadata) = engine.set_project_description(name, description)?;
     Ok(ProjectDetails::new(&project, &metadata))
 }
 
@@ -600,6 +611,15 @@ pub async fn project_set_model(
     model: Option<String>,
 ) -> Outcome<ProjectDetails> {
     set_project_model(&resolve(&choice)?, &name, model.as_deref())
+}
+
+#[tauri::command]
+pub async fn project_set_description(
+    choice: Choice<'_>,
+    name: String,
+    description: String,
+) -> Outcome<ProjectDetails> {
+    set_project_description(&resolve(&choice)?, &name, &description)
 }
 
 #[tauri::command]

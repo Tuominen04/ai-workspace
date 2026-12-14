@@ -237,3 +237,58 @@ fn base_exclusions_must_stay_inside_base() {
     let (_, metadata) = engine.project_details("router").expect("details");
     assert!(metadata.base_exclude.is_empty(), "nothing was saved");
 }
+
+#[test]
+fn a_projects_description_can_be_changed_and_its_display_name_read() {
+    let engine = test_engine("description");
+    engine.init().expect("init should succeed");
+    let created = engine
+        .create_project("LineageOS Motorola G30", Some("Phone notes"))
+        .expect("project");
+    let readme = created.project.path.join("README.md");
+    let readme_before = std::fs::read_to_string(&readme).expect("README");
+
+    let (_, metadata) = engine
+        .set_project_description(
+            "lineageos-motorola-g30",
+            "  Flashing and\r\nrecovery notes  ",
+        )
+        .expect("description should be saved");
+    assert_eq!(metadata.description, "Flashing and\nrecovery notes");
+    let (_, reread) = engine
+        .project_details("lineageos-motorola-g30")
+        .expect("details");
+    assert_eq!(reread.description, "Flashing and\nrecovery notes");
+    assert_eq!(
+        std::fs::read_to_string(&readme).expect("README"),
+        readme_before,
+        "README.md is the person's file and is not rewritten"
+    );
+
+    assert_eq!(
+        engine.display_name(&created.project).as_deref(),
+        Some("LineageOS Motorola G30")
+    );
+
+    let too_long = "x".repeat(2001);
+    assert!(
+        engine
+            .set_project_description("lineageos-motorola-g30", &too_long)
+            .is_err()
+    );
+    assert!(
+        engine
+            .set_project_description("lineageos-motorola-g30", "bell\u{7}")
+            .is_err(),
+        "control characters are refused"
+    );
+}
+
+#[test]
+fn a_project_with_an_unreadable_file_has_no_display_name() {
+    let engine = test_engine("display-name-broken");
+    engine.init().expect("init should succeed");
+    let created = engine.create_project("Router", None).expect("project");
+    std::fs::write(created.project.path.join("project.toml"), "not = [toml").expect("break it");
+    assert_eq!(engine.display_name(&created.project), None);
+}

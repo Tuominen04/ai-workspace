@@ -577,6 +577,44 @@ pub fn set_project_model(
     Ok((project, metadata))
 }
 
+/// The longest description a project may have, in characters.
+const MAX_DESCRIPTION_CHARS: usize = 2000;
+
+/// Sets a project's description (`description` in its `project.toml`). Trimmed; at most
+/// 2000 characters, and no control characters other than line breaks. `README.md` is not
+/// touched: after creation it is the person's own file.
+pub fn set_project_description(
+    paths: &WorkspacePaths,
+    config: &WorkspaceConfig,
+    project_name: &str,
+    description: &str,
+) -> Result<(Project, ProjectMetadata)> {
+    let description = description.trim().replace("\r\n", "\n");
+    if description.chars().count() > MAX_DESCRIPTION_CHARS
+        || description
+            .chars()
+            .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(AppError::Message(format!(
+            "a description must be at most {MAX_DESCRIPTION_CHARS} characters of plain text"
+        )));
+    }
+    let (project, mut metadata) = inspect_project(paths, config, project_name)?;
+    metadata.description = description;
+    save_project_metadata(paths, &project.path, config.metadata_filename(), &metadata)?;
+    Ok((project, metadata))
+}
+
+/// The name a project is shown by (`display_name` in its `project.toml`), or `None` when the
+/// file cannot be read or the name is blank, so a front end falls back to the folder name.
+pub fn project_display_name(paths: &WorkspacePaths, project: &Project) -> Option<String> {
+    let config = crate::config::load_workspace_config(paths).ok()?;
+    load_project_metadata(paths, &project.path, config.metadata_filename())
+        .ok()
+        .map(|metadata| metadata.display_name.trim().to_string())
+        .filter(|name| !name.is_empty())
+}
+
 /// What a project leaves out of Base (`base_exclude` in its `project.toml`); nothing if the
 /// file cannot be read, so a broken project file never hides Base by mistake.
 pub fn project_base_exclusions(paths: &WorkspacePaths, project: &Project) -> Vec<String> {

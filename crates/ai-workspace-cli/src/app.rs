@@ -53,10 +53,11 @@ fn gated_command(operation: GatedOperation) -> String {
         GatedOperation::ProjectCreate => "project create",
         GatedOperation::ProjectShow => "project show",
         GatedOperation::ProjectSetModel => "project set-model",
-        // Cloning, renaming and leaving out Base folders are desktop actions (ADR-0015,
-        // ADR-0023); the command line never runs these gates.
+        // Cloning, renaming, leaving out Base notes and changing the description are desktop
+        // actions (ADR-0015, ADR-0023, spec 014); the command line never runs these gates.
         GatedOperation::ProjectClone => "project clone",
         GatedOperation::ProjectSetBaseExclude => "project base-exclude",
+        GatedOperation::ProjectSetDescription => "project set-description",
         GatedOperation::ProjectRename => "project rename",
         GatedOperation::PermissionGrant => "permission grant",
         GatedOperation::PermissionRevoke => "permission revoke",

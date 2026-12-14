@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1100, height: 750 }, dev
 await stubEngine(page);
 await page.goto(URL);
 
-await page.getByRole("button", { name: "security" }).waitFor();
+await page.getByRole("button", { name: "Security", exact: true }).waitFor();
 check("the sidebar lists the projects", (await page.getByRole("navigation", { name: "Projects", exact: true }).textContent()).includes("demo-chat"));
 const tabNames = async () => (await page.getByRole("tab").allTextContents()).map((t) => t.trim());
 check("Whole workspace comes first, above the projects", (await page.locator(".sidebar nav .item").first().textContent()) === "Whole workspace");
@@ -24,7 +24,7 @@ check("a failing validation says what blocks", validation.includes("1 blocking i
 check("each issue says how to fix it, without naming a command", validation.includes("Fix project.toml, then validate again.") && !validation.includes("ai-workspace validate"));
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/validation.png` });
 
-await page.getByRole("button", { name: "security" }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 check("a project has its own tabs, chat first", JSON.stringify(await tabNames()) === JSON.stringify(["Chat", "Overview", "Search", "Permissions"]), JSON.stringify(await tabNames()));
 check("a project opens on its chat", (await page.getByRole("tab", { name: "Chat" }).getAttribute("aria-selected")) === "true");
 await page.getByRole("tab", { name: "Overview" }).click();

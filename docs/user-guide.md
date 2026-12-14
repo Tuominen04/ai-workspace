@@ -62,8 +62,9 @@ The sidebar lists **Whole workspace** and your projects. What you select decides
 | Whole workspace | **Overview** (the folder and where it was chosen), **Validation**, **Search**, **Configuration** |
 | A project | **Chat** (opened first), **Overview**, **Search**, **Permissions** |
 
-Right-click a project for **Rename…**, **Clone**, **Archive** and **Delete…**. A green dot
-marks the project with an open chat. **Archived (N)** at the bottom shows archived projects;
+Projects are listed by their names. Right-click a project, or point at it and click **⋯**, for
+**Rename**, **Clone**, **Archive** and **Delete**; double-click a name to rename it right there.
+A green dot marks the project with an open chat. **Archived (N)** at the bottom shows archived projects;
 **Theme** switches between your system's colours, light and dark.
 
 ## Projects
@@ -294,15 +295,24 @@ read.
 
 ## Archive, clone, rename and delete
 
-All four are in a project's right-click menu and on its **Overview**.
+All four are in a project's menu (right-click or **⋯** in the sidebar) and on its
+**Overview**.
+
+To change a project's **description**, point at it on the Overview and click ✎, or
+double-click it; Shift+Enter starts a new line and Enter saves. It changes `description` in
+`project.toml`; the project's `README.md` is yours and stays as it is. The next chat starts
+from the new description.
 
 - **Archive** moves the project, unchanged, to `Projects/Archive/`. Find it under
   **Archived (N)** and **Restore** it when you need it again.
 - **Clone** copies the project, notes and past sessions included, into a new project such as
   "Home Lab (Clone)". The copy starts without temporary permissions.
-- **Rename…** changes the name and the folder together; the dialog shows the new folder before
-  you save. Archived projects are restored before renaming.
-- **Delete…** asks first, then moves the project to the Trash, where the Files app can restore
+- **Rename** turns the name into a text box, on the Overview or in the sidebar (double-clicking
+  the name, or the ✎ that shows when you point at it on the Overview, does the same). The name
+  and the folder change together; the line under the box shows the new folder before you save.
+  Enter or clicking elsewhere saves, Escape cancels. Archived projects are restored before
+  renaming.
+- **Delete** asks first, then moves the project to the Trash, where the Files app can restore
   it. GNOME can empty the Trash after 30 days: Settings → Privacy & Security → File History &
   Trash. If a drive has no Trash, a second warning offers to erase the project permanently.
   On Windows the project goes to the Recycle Bin, where **Restore** puts it back.

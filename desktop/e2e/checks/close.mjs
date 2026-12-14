@@ -12,7 +12,7 @@ const calls = (command) => page.evaluate((c) => window.__calls.filter((x) => x.c
 const quit = () => page.evaluate(() => window.__quit === true);
 const asking = page.getByRole("group", { name: "End session" });
 
-await page.getByRole("button", { name: "security", exact: true }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
 await page.getByLabel("Message").fill("What is open?");
 await page.keyboard.press("Enter");
@@ -41,7 +41,7 @@ await page.close();
 const second = await browser.newPage();
 await stubEngine(second);
 await second.goto(URL);
-await second.getByRole("button", { name: "security", exact: true }).click();
+await second.getByRole("button", { name: "Security", exact: true }).click();
 await second.getByRole("button", { name: "Start session in security" }).click();
 await second.getByLabel("Message").fill("Anything?");
 await second.keyboard.press("Enter");
@@ -64,7 +64,7 @@ const ask = async (text) => {
   await third.waitForFunction(() => !document.querySelector(".composer button[type=submit]").disabled);
   await third.locator(".composer button[type=submit]").click();
 };
-await third.getByRole("button", { name: "security", exact: true }).click();
+await third.getByRole("button", { name: "Security", exact: true }).click();
 await third.getByRole("button", { name: "Start session in security" }).click();
 await ask("First question");
 await done.first().waitFor();

@@ -7,7 +7,7 @@ const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
 await stubEngine(page);
 await page.goto(URL);
 
-await page.getByRole("button", { name: "security", exact: true }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
 await page.getByRole("heading", { name: "Chat · security" }).waitFor();
 for (let n = 0; n < 12; n += 1) {

@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { ChatPanel } from "./components/ChatPanel";
 import { ConfigPanel } from "./components/ConfigPanel";
 import { DeleteDialog } from "./components/DeleteDialog";
-import { RenameDialog } from "./components/RenameDialog";
 import { PermissionsPanel } from "./components/PermissionsPanel";
 import { Failure } from "./components/Failure";
 import { Overview } from "./components/Overview";
@@ -71,8 +70,6 @@ function Workspace() {
   // Set while the window waits to close until the open chat is saved or let go.
   const [quitting, setQuitting] = useState(false);
 
-  // The project being renamed, while its dialog is open.
-  const [renaming, setRenaming] = useState<string | null>(null);
   // What the last delete did, shown until the next selection.
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -142,7 +139,6 @@ function Workspace() {
 
   /** A project was renamed: it is selected under its new name, on its Overview. */
   function renamedDone(renamed: ProjectRenamed) {
-    setRenaming(null);
     if (renamed.session_closed) setSession(null);
     refresh();
     select(renamed.project.name);
@@ -192,7 +188,7 @@ function Workspace() {
         onDelete={(name, isArchived) =>
           setDeleting({ name, archived: isArchived })
         }
-        onRename={setRenaming}
+        onRenamed={renamedDone}
         onRefresh={refresh}
         onCreated={(created) => {
           refresh();
@@ -235,7 +231,7 @@ function Workspace() {
                 onDelete={(name, isArchived) =>
                   setDeleting({ name, archived: isArchived })
                 }
-                onRename={setRenaming}
+                onRenamed={renamedDone}
                 onInitialized={refresh}
               />
             ) : status.state === "failed" ? (
@@ -276,13 +272,6 @@ function Workspace() {
           )}
         </div>
       </main>
-      {renaming && (
-        <RenameDialog
-          name={renaming}
-          onRenamed={renamedDone}
-          onCancel={() => setRenaming(null)}
-        />
-      )}
       {deleting && (
         <DeleteDialog
           name={deleting.name}

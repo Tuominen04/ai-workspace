@@ -47,6 +47,7 @@ pub fn run() {
             commands::project_rename,
             commands::project_set_model,
             commands::project_set_base_exclude,
+            commands::project_set_description,
             commands::workspace_base_files,
             commands::models_installed,
             commands::permission_list,

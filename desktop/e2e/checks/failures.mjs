@@ -15,7 +15,7 @@ const browser = await launch();
     },
   });
   await page.goto(URL);
-  await page.getByRole("button", { name: "security" }).click();
+  await page.getByRole("button", { name: "Security", exact: true }).click();
   await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("alert").waitFor();
   const text = await page.getByRole("alert").textContent();
@@ -29,7 +29,7 @@ const browser = await launch();
     failures: { chat_send: { kind: "RuntimeRequestFailed", message: "request to the AI runtime failed: connection refused" } },
   });
   await page.goto(URL);
-  await page.getByRole("button", { name: "security" }).click();
+  await page.getByRole("button", { name: "Security", exact: true }).click();
   await page.getByRole("tab", { name: "Chat" }).click();
   await page.getByRole("button", { name: "Start session in security" }).click();
   await page.getByLabel("Message").fill("hello");

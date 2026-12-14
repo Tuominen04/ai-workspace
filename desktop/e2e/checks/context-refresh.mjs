@@ -20,7 +20,7 @@ const granted = async () => {
 };
 const toTab = async (name) => page.getByRole("tab", { name }).click();
 
-await page.getByRole("button", { name: "security", exact: true }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
 await ask("First question");
 await replies.nth(0).waitFor();

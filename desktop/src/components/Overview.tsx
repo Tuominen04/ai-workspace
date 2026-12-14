@@ -1,11 +1,19 @@
 import { useCallback, useState, type FormEvent } from "react";
 
-import { engine, type Platform, type ProjectDetails, type ProjectMoved, type WorkspaceStatus } from "../lib/engine";
+import {
+  engine,
+  type Platform,
+  type ProjectDetails,
+  type ProjectMoved,
+  type ProjectRenamed,
+  type WorkspaceStatus,
+} from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
 import { modelPlaces, trashWords } from "../lib/system";
-import { counted, dateText } from "../lib/words";
+import { counted, dateText, renameHint } from "../lib/words";
 import { BaseDialog } from "./BaseDialog";
+import { InlineText } from "./InlineText";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
 
@@ -18,7 +26,8 @@ type Props = {
   onRestored: (moved: ProjectMoved) => void;
   onCloned: (clone: ProjectDetails) => void;
   onDelete: (name: string, archived: boolean) => void;
-  onRename: (name: string) => void;
+  /** A project was renamed in place. */
+  onRenamed: (renamed: ProjectRenamed) => void;
   /** After Initialize turned the folder into a workspace. */
   onInitialized?: () => void;
 };
@@ -32,7 +41,7 @@ export function Overview({
   onRestored,
   onCloned,
   onDelete,
-  onRename,
+  onRenamed,
   onInitialized = () => {},
 }: Props) {
   if (archived !== null) {
@@ -41,6 +50,7 @@ export function Overview({
       <ArchivedOverview
         key={archived}
         name={archived}
+        title={summary?.display_name ?? archived}
         path={summary?.path ?? ""}
         onRestored={onRestored}
         onDelete={() => onDelete(archived, true)}
@@ -98,7 +108,7 @@ export function Overview({
       onArchived={onArchived}
       onCloned={onCloned}
       onDelete={() => onDelete(project, false)}
-      onRename={() => onRename(project)}
+      onRenamed={onRenamed}
     />
   );
 }
@@ -125,11 +135,14 @@ function useProjectAction<T>(run: () => Promise<T>, done: (result: T) => void) {
 /** An archived project: read-only, with Restore (ADR-0015). */
 function ArchivedOverview({
   name,
+  title,
   path,
   onRestored,
   onDelete,
 }: {
   name: string;
+  /** The name it is shown by. */
+  title: string;
   path: string;
   onRestored: (moved: ProjectMoved) => void;
   onDelete: () => void;
@@ -138,13 +151,13 @@ function ArchivedOverview({
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>{name}</h2>
+        <h2>{title}</h2>
         <div className="row">
           <button type="button" onClick={() => void restore.act()} disabled={restore.busy}>
             {restore.busy ? "Restoring…" : "Restore"}
           </button>
           <button type="button" className="quiet danger" onClick={onDelete}>
-            Delete…
+            Delete
           </button>
         </div>
       </div>
@@ -168,15 +181,17 @@ function ProjectOverview({
   onArchived,
   onCloned,
   onDelete,
-  onRename,
+  onRenamed,
 }: {
   name: string;
   platform: Platform;
   onArchived: (moved: ProjectMoved) => void;
   onCloned: (clone: ProjectDetails) => void;
   onDelete: () => void;
-  onRename: () => void;
+  onRenamed: (renamed: ProjectRenamed) => void;
 }) {
+  const [editingName, setEditingName] = useState(false);
+  const [editingDescription, setEditingDescription] = useState(false);
   const archive = useProjectAction(() => engine.project.archive(name), onArchived);
   const clone = useProjectAction(() => engine.project.clone(name), onCloned);
   const [details, reload] = useLoad(() => engine.project.show(name), name);
@@ -196,7 +211,7 @@ function ProjectOverview({
         {archive.busy ? "Archiving…" : "Archive"}
       </button>
       <button type="button" className="quiet danger" onClick={onDelete} title={`Move it to the ${trashWords(platform).name}`}>
-        Delete…
+        Delete
       </button>
     </>
   );
@@ -218,10 +233,23 @@ function ProjectOverview({
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>{p.display_name}</h2>
+        <InlineText
+            heading
+            value={p.display_name}
+            label="Project name"
+            editing={editingName}
+            setEditing={setEditingName}
+            hint={(draft) => renameHint(p.name, draft)}
+            onSave={async (next) => onRenamed(await engine.project.rename(name, next))}
+          />
         <div className="row">
-          <button type="button" className="quiet" onClick={onRename} title="Change its name and folder">
-            Rename…
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => setEditingName(true)}
+            title="Change its name and folder"
+          >
+            Rename
           </button>
           <button
             type="button"
@@ -241,7 +269,20 @@ function ProjectOverview({
       {clone.failure && (
         <Failure message={clone.failure.message} kind={clone.failure.kind} onDismiss={clone.dismiss} />
       )}
-      <p className="description">{p.description || <span className="muted">No description.</span>}</p>
+      <div className="description">
+        <InlineText
+          value={p.description}
+          label="Description"
+          multiline
+          shown={p.description || <span className="muted">No description.</span>}
+          editing={editingDescription}
+          setEditing={setEditingDescription}
+          onSave={async (next) => {
+            await engine.project.setDescription(name, next);
+            reload();
+          }}
+        />
+      </div>
       <dl className="facts">
         <dt>Folder</dt>
         <dd className="path">{p.path}</dd>

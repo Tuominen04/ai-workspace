@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1100, height: 750 }, dev
 await stubEngine(page);
 await page.goto(URL);
 
-await page.getByRole("button", { name: "security", exact: true }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByText("all of Base", { exact: true }).waitFor();
 check("by default the project reads all of Base", true);

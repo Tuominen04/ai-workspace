@@ -15,7 +15,7 @@ await stubEngine(page, { fixture, failures: { models_installed: { kind: "Bridge"
 await page.goto(URL);
 
 const projectsNav = page.getByRole("navigation", { name: "Projects", exact: true });
-await projectsNav.getByRole("button", { name: "security", exact: true }).click();
+await projectsNav.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByRole("heading", { name: "Security" }).waitFor();
 
@@ -28,7 +28,7 @@ check("and no service, sudo or Podman", !/systemctl|sudo|Podman|\/usr\//.test(no
 await page.getByRole("button", { name: "Cancel" }).click();
 
 // Deleting names the Recycle Bin, and the notice says how to get the project back.
-await page.getByRole("button", { name: "Delete…" }).click();
+await page.getByRole("button", { name: "Delete", exact: true }).click();
 const dialog = page.getByRole("alertdialog");
 await dialog.waitFor();
 const asked = await dialog.textContent();

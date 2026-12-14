@@ -27,7 +27,7 @@ const above = (first, second) =>
     [first, second],
   );
 
-await page.getByRole("button", { name: "security", exact: true }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
 for (let n = 1; n <= 8; n++) {
   await say(`Question ${n}: what else should I harden on the router?`);

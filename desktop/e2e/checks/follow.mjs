@@ -45,7 +45,7 @@ const wheel = async (deltaY) => {
   await page.waitForTimeout(100);
 };
 
-await page.getByRole("button", { name: "security", exact: true }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
 for (let n = 1; n <= 4; n++) {
   await send(`question ${n} ${words}`);
