@@ -900,3 +900,38 @@ chosen by the app and passed to whichever runtime runs the model (for llama.cpp,
 Status
 
 Accepted
+
+---
+
+## ADR-0024
+
+Math in chat replies is typeset with KaTeX, bundled in the app. Decided with the maintainer after
+a model's reply showed `A $\rightarrow$ B` as raw text.
+
+1. **remark-math, rehype-katex and KaTeX.** The interface already renders replies with
+   react-markdown; remark-math reads `$…$` (inline) and `$$…$$` (a block), and rehype-katex
+   typesets them with KaTeX. KaTeX's stylesheet and fonts are imported from the package, so
+   Vite puts them in the app bundle: no CDN, no request leaves the computer, and the window's
+   CSP (`default-src 'self'`) already allows them. `katex` is a direct dependency, and an npm
+   `overrides` entry makes rehype-katex and remark-math use that same copy.
+2. **Dollar amounts stay text.** remark-math pairs any two single dollars, so "costs $5 and
+   $10" would become a formula. A small remark plugin (`desktop/src/components/mathGuard.ts`)
+   follows Pandoc's rule and turns single-dollar math back into text when there is a space just
+   inside a dollar or a digit right after the closing one. `$$…$$` is always math.
+3. **Nothing new can leave or fail.** KaTeX keeps its default `trust: false`, so `\href`,
+   `\url` and `\includegraphics` are not rendered and math cannot add a link or load an image
+   (the rule for Markdown links and images stays). LaTeX KaTeX cannot read is shown as written,
+   in the text colour, instead of failing the reply (`throwOnError: false`).
+
+Reason
+
+Models write LaTeX for arrows, formulas and units, and raw `$\rightarrow$` is hard to read.
+KaTeX is the smallest renderer that covers real LaTeX (fractions, sums, matrices) and works with
+react-markdown; it renders to HTML and CSS with no scripts at view time. The cost is about
+80 kB more gzipped JavaScript and about 1 MB of fonts in the package, small next to the rest of
+the app. A table that only replaced common commands with Unicode would have needed no
+dependency but would not handle anything beyond single symbols.
+
+Status
+
+Accepted

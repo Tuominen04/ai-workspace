@@ -10,6 +10,12 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Added
+
+- Math in chat replies is typeset: LaTeX between `$…$` or `$$…$$`, such as `A $\rightarrow$ B`,
+  shows as an arrow instead of raw text. Dollar amounts stay text, and the fonts come with the
+  app, so nothing is downloaded.
+
 ### Changed
 
 - Chats run the model with a 32,768-token context window (or the model's largest, if smaller)

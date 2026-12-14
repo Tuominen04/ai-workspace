@@ -1,8 +1,18 @@
+import "katex/dist/katex.min.css";
 import ReactMarkdown, { type Components } from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+
+import remarkMathGuard from "./mathGuard";
 
 /**
- * A model reply, rendered as Markdown: headings, lists, emphasis, code and tables.
+ * A model reply, rendered as Markdown: headings, lists, emphasis, code, tables and math.
+ *
+ * Math is LaTeX between `$…$` (inline) or `$$…$$` (a block), typeset by KaTeX with its fonts
+ * bundled in the app (ADR-0024). Dollar amounts stay text (`mathGuard.ts`), and LaTeX KaTeX
+ * cannot read is shown as it was written. KaTeX's `\href` and similar commands stay off
+ * (its default `trust: false`), so math cannot add a link either.
  *
  * Raw HTML in the reply is never rendered (react-markdown's default). Links and images are
  * shown as text instead of being followed or loaded: clicking a link would navigate the app's
@@ -21,10 +31,15 @@ const components: Components = {
   ),
 };
 
+const remarkPlugins = [remarkGfm, remarkMath, remarkMathGuard];
+const rehypePlugins: [typeof rehypeKatex, { throwOnError: false; strict: "ignore" }][] = [
+  [rehypeKatex, { throwOnError: false, strict: "ignore" }],
+];
+
 export function Markdown({ text }: { text: string }) {
   return (
     <div className="markdown">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={components}>
         {text}
       </ReactMarkdown>
     </div>
