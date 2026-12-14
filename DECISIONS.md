@@ -885,7 +885,8 @@ missing from the context.
    Keyword relevance orders notes within a tier only.
 4. **Base can be narrowed per project.** `base_exclude` in `project.toml` lists folders or
    files under `Base/` that a project's context and search leave out (ADR-0014's single
-   definition of what may be read applies it). The Overview tab turns them off and on.
+   definition of what may be read applies it). **Manage…** on the Overview tab shows Base as a
+   tree of folders and notes to choose from.
 5. **Format.** `context_window` and `base_exclude` are new optional keys with defaults; 1.0
    workspaces read unchanged (ADR-0016), and older apps ignore them.
 

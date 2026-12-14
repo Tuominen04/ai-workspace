@@ -24,12 +24,17 @@ bump pull request renames that section to the new version (see `docs/release.md`
 - A reply that stops because the model's context window filled up now says so in the chat.
 - The project's own notes reach the model first: its README, then `Knowledge`, the rest of the
   project and `Session` notes, and only then `Base` and granted notes.
-
 - The user guide explains what to put in each project folder, that only Markdown is read,
   and that everything shares one context budget.
 - The documentation under `docs/` is brought up to date: verifying a download covers the
   Windows setup `.exe`, the runtime and context-builder pages are finished, and two outdated
   pages (`workspace.md`, `future.md`) are removed.
+
+### Added
+
+- A project can leave out Base folders or single notes it doesn't need: **Manage…** next to
+  **Base** on its Overview shows Base as a tree to choose from (saved as `base_exclude` in
+  `project.toml`).
 
 ## [1.2.0] - 2026-12-07
 

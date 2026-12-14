@@ -14,8 +14,8 @@ use crate::workspace::{
     PermissionViewSnapshot, Project, ProjectMetadata, ValidationResult, archive_project,
     clone_project, create_project, delete_project, discover_archived_projects, discover_projects,
     grant_temporary_permission, inspect_project, now_unix, rename_project, restore_project,
-    revoke_temporary_permission, save_session_note, set_project_model, validate_workspace,
-    view_permissions,
+    revoke_temporary_permission, save_session_note, set_base_exclusions, set_project_model,
+    validate_workspace, view_permissions,
 };
 use std::path::PathBuf;
 
@@ -141,6 +141,27 @@ impl Engine {
         self.enforce_validation_gate(GatedOperation::ProjectSetModel)?;
         let config = load_workspace_config(&self.paths)?;
         set_project_model(&self.paths, &config, name, model)
+    }
+
+    /// The Markdown files in `Base/` a context may read, relative to it with `/` between
+    /// parts: what a project can leave out, file by file or by folder (ADR-0023).
+    pub fn base_files(&self) -> Result<Vec<String>> {
+        self.require_workspace()?;
+        crate::context::base_markdown_files(&self.paths)
+    }
+
+    /// Sets which folders or files under `Base/` project `name` leaves out of its context and
+    /// search (ADR-0023); an empty list leaves nothing out. Gated like the model.
+    pub fn set_base_exclusions(
+        &self,
+        name: &str,
+        entries: &[String],
+    ) -> Result<(Project, ProjectMetadata)> {
+        self.require_workspace()?;
+        self.paths.ensure_layout()?;
+        self.enforce_validation_gate(GatedOperation::ProjectSetBaseExclude)?;
+        let config = load_workspace_config(&self.paths)?;
+        set_base_exclusions(&self.paths, &config, name, entries)
     }
 
     /// The archived projects, in `Projects/Archive/` (ADR-0015).

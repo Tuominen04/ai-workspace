@@ -5,6 +5,7 @@ import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
 import { modelPlaces, trashWords } from "../lib/system";
 import { counted, dateText } from "../lib/words";
+import { BaseDialog } from "./BaseDialog";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
 
@@ -248,6 +249,10 @@ function ProjectOverview({
         <dd>
           <ModelSetting project={p.name} model={p.model} platform={platform} onChanged={reload} />
         </dd>
+        <dt>Base</dt>
+        <dd>
+          <BaseSetting project={p.name} excluded={p.base_exclude} onChanged={reload} />
+        </dd>
         <dt>Created</dt>
         <dd>{dateText(p.created_at)}</dd>
         <dt>Knowledge</dt>
@@ -260,6 +265,52 @@ function ProjectOverview({
         <dd>{p.session_dir}</dd>
       </dl>
     </section>
+  );
+}
+
+/**
+ * Which Base notes the project's chats and search read (ADR-0023): a one-line summary, and
+ * Manage… to choose them in a dialog.
+ */
+function BaseSetting({
+  project,
+  excluded,
+  onChanged,
+}: {
+  project: string;
+  excluded: string[];
+  onChanged: () => void;
+}) {
+  const [managing, setManaging] = useState(false);
+  const close = useCallback(() => setManaging(false), []);
+  const saved = useCallback(() => {
+    setManaging(false);
+    onChanged();
+  }, [onChanged]);
+  const shown = excluded.slice(0, 3).join(", ");
+  const more = excluded.length > 3 ? ` and ${excluded.length - 3} more` : "";
+  return (
+    <span className="row">
+      {excluded.length === 0 ? (
+        <span>all of Base</span>
+      ) : (
+        <span title={excluded.join("\n")}>
+          all of Base except {shown}
+          {more}
+        </span>
+      )}
+      <button type="button" className="quiet small-button" onClick={() => setManaging(true)}>
+        Manage…
+      </button>
+      {managing && (
+        <BaseDialog
+          project={project}
+          excluded={excluded}
+          onSaved={saved}
+          onCancel={close}
+        />
+      )}
+    </span>
   );
 }
 

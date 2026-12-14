@@ -29,6 +29,10 @@ pub struct ProjectMetadata {
     /// own setting or 32768 if missing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context_window: Option<u32>,
+    /// Folders or files under `Base/`, relative to it with `/` between parts, that this
+    /// project's context and search leave out (ADR-0023).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub base_exclude: Vec<String>,
 }
 
 pub fn resolve_model(config: &WorkspaceConfig, metadata: &ProjectMetadata) -> String {
@@ -499,6 +503,7 @@ pub fn create_project(
             session_dir: "Session".to_string(),
             model: None,
             context_window: None,
+            base_exclude: Vec::new(),
         };
 
         save_project_metadata(paths, &project_root, config.metadata_filename(), &metadata)?;
@@ -568,6 +573,51 @@ pub fn set_project_model(
 
     let (project, mut metadata) = inspect_project(paths, config, project_name)?;
     metadata.model = model.map(str::to_string);
+    save_project_metadata(paths, &project.path, config.metadata_filename(), &metadata)?;
+    Ok((project, metadata))
+}
+
+/// What a project leaves out of Base (`base_exclude` in its `project.toml`); nothing if the
+/// file cannot be read, so a broken project file never hides Base by mistake.
+pub fn project_base_exclusions(paths: &WorkspacePaths, project: &Project) -> Vec<String> {
+    let Ok(config) = crate::config::load_workspace_config(paths) else {
+        return Vec::new();
+    };
+    load_project_metadata(paths, &project.path, config.metadata_filename())
+        .map(|metadata| metadata.base_exclude)
+        .unwrap_or_default()
+}
+
+/// Sets which folders or files under `Base/` a project leaves out (ADR-0023). Each entry is a
+/// path relative to `Base/`, with `/` or a backslash between parts; it may not be empty, absolute or
+/// contain `..`. Entries are stored with `/`, sorted and without repeats. An entry that names
+/// nothing (yet) is kept and simply leaves nothing out.
+pub fn set_base_exclusions(
+    paths: &WorkspacePaths,
+    config: &WorkspaceConfig,
+    project_name: &str,
+    entries: &[String],
+) -> Result<(Project, ProjectMetadata)> {
+    let mut cleaned = Vec::new();
+    for entry in entries {
+        let parts: Vec<&str> = entry
+            .trim()
+            .split(['/', '\\'])
+            .filter(|part| !part.is_empty() && *part != ".")
+            .collect();
+        let absolute = entry.trim().starts_with(['/', '\\']) || entry.contains(':');
+        if parts.is_empty() || absolute || parts.contains(&"..") {
+            return Err(AppError::Message(format!(
+                "'{entry}' is not a folder or file inside Base"
+            )));
+        }
+        cleaned.push(parts.join("/"));
+    }
+    cleaned.sort();
+    cleaned.dedup();
+
+    let (project, mut metadata) = inspect_project(paths, config, project_name)?;
+    metadata.base_exclude = cleaned;
     save_project_metadata(paths, &project.path, config.metadata_filename(), &metadata)?;
     Ok((project, metadata))
 }
