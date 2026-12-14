@@ -233,6 +233,9 @@ On a project's **Chat**, **Start session**. AI Workspace starts Ollama if it is 
 - **Replies** appear as they are written and are formatted (headings, lists, tables, code).
   Links and images in a reply are shown as text and never opened, so nothing reaches the
   internet.
+- **Math** the model writes in LaTeX is typeset: `$…$` within a line (`A $\rightarrow$ B`
+  shows an arrow) and `$$…$$` on lines of its own. Dollar amounts such as "$5 and $10" stay
+  text, and LaTeX that cannot be read is shown as written. The fonts come with the app.
 - **Scrolling:** while you are at the end of the conversation, it follows a reply as it is
   written. Scroll up to read and it stays where you are, also when the reply finishes; scroll
   back down to the end, or send a message, and it follows again.
