@@ -9,7 +9,7 @@ await page.goto(URL);
 await page.getByRole("button", { name: "security" }).click();
 await page.getByRole("tab", { name: "Chat" }).click();
 await page.getByRole("button", { name: "Start session in security" }).click();
-await page.getByLabel("Message").fill("Testing security agent. What are your **rules** for `dnf`?");
+await page.getByLabel("Message").fill("Testing security agent. What are your **rules** for `dnf`?\n# still plain");
 await page.keyboard.press("Enter");
 // Wait for the finished reply, not the one still streaming in.
 await page.locator(".line.ai:not(.streaming) h2").waitFor();
@@ -24,8 +24,8 @@ check("dollar amounts stay text", (await reply.textContent()).includes("costs $5
 await page.evaluate(() => document.fonts.ready);
 check("KaTeX's own font is loaded from the app", await page.evaluate(() => document.fonts.check('16px "KaTeX_Main"')));
 const question = page.locator(".line.you").last();
-check("the question stays plain text", (await question.locator("h2, strong").count()) === 0 && (await question.textContent()).includes("**rules**"));
-check("backticks in the question show as code", (await question.locator("code").textContent()) === "dnf");
+check("bold and code in the question are formatted", (await question.locator("strong").textContent()) === "rules" && (await question.locator("code").textContent()) === "dnf");
+check("a heading in the question stays as typed", (await question.locator("h1").count()) === 0 && (await question.textContent()).includes("# still plain"));
 
 const panel = await page.locator(".chat").boundingBox();
 const content = await page.locator(".content").boundingBox();

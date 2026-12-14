@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Markdown, PlainText } from "./Markdown";
+import { Markdown, YourMessage } from "./Markdown";
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -69,18 +69,20 @@ describe("Markdown replies", () => {
 });
 
 describe("your own messages", () => {
-  const plain = (text: string) => renderToStaticMarkup(<PlainText text={text} />);
+  const yours = (text: string) => renderToStaticMarkup(<YourMessage text={text} />);
 
-  it("shows backticked words as inline code", () => {
-    expect(plain("For example `dnf` and `ss -tlnp`.")).toBe(
-      "For example <code>dnf</code> and <code>ss -tlnp</code>.",
-    );
+  it("formats bold, italic and code", () => {
+    const out = yours("**But** I think `**` should bold, _this_ is *italic*");
+    expect(out).toContain("<strong>But</strong>");
+    expect(out).toContain("<code>**</code>");
+    expect(out).toContain("<em>this</em>");
+    expect(out).toContain("<em>italic</em>");
   });
 
-  it("leaves everything else as typed", () => {
-    expect(plain("## Not a heading, **not bold**, $5, and a lone ` tick")).toBe(
-      "## Not a heading, **not bold**, $5, and a lone ` tick",
-    );
-    expect(plain("<b>x</b>")).toBe("&lt;b&gt;x&lt;/b&gt;");
+  it("keeps headings, lists, links, HTML and dollars as typed", () => {
+    const out = yours("# not a heading\n1. not a list\n- nor this\n> nor a quote\n[x](http://e.com) <b>y</b> $5 &amp;");
+    for (const tag of ["<h1", "<ol", "<ul", "<blockquote", "<a ", "<b>"]) expect(out).not.toContain(tag);
+    expect(out).toContain("# not a heading\n1. not a list\n- nor this\n&gt; nor a quote");
+    expect(out).toContain("[x](http://e.com) &lt;b&gt;y&lt;/b&gt; $5 &amp;amp;");
   });
 });

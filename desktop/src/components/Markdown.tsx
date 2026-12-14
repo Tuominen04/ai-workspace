@@ -47,16 +47,43 @@ export function Markdown({ text }: { text: string }) {
 }
 
 /**
- * Your own message: plain text, as typed, except that `backticked` words are shown as inline
- * code, the same chip as in a reply. Nothing else is formatted, so `*`, `#` and `$` stay as typed.
+ * Only the inline Markdown you would use in a chat message: everything that would turn a line of
+ * your own into a heading, list, quote, rule, link, image or HTML is switched off in the parser,
+ * so those characters stay exactly as typed.
  */
-export function PlainText({ text }: { text: string }) {
-  const parts = text.split(/(`[^`\n]+`)/);
+const BLOCKS_AND_LINKS_OFF = {
+  disable: {
+    null: [
+      "headingAtx",
+      "setextUnderline",
+      "list",
+      "blockQuote",
+      "thematicBreak",
+      "codeIndented",
+      "htmlFlow",
+      "htmlText",
+      "definition",
+      "autolink",
+      "labelStartLink",
+      "labelStartImage",
+      "characterReference",
+    ],
+  },
+};
+
+function remarkInlineOnly(this: { data: () => object }) {
+  const data = this.data() as { micromarkExtensions?: unknown[] };
+  (data.micromarkExtensions ??= []).push(BLOCKS_AND_LINKS_OFF);
+}
+
+/**
+ * Your own message: **bold**, _italic_ and `code` (also a fenced block) are formatted, like a
+ * reply; anything else stays as typed. Line breaks are kept.
+ */
+export function YourMessage({ text }: { text: string }) {
   return (
-    <>
-      {parts.map((part, index) =>
-        index % 2 === 1 ? <code key={index}>{part.slice(1, -1)}</code> : part,
-      )}
-    </>
+    <div className="markdown yours">
+      <ReactMarkdown remarkPlugins={[remarkInlineOnly]}>{text}</ReactMarkdown>
+    </div>
   );
 }
