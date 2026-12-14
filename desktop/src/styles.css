@@ -726,6 +726,65 @@ button:focus-visible {
   resize: vertical;
 }
 
+/* The message box and its preview layer (MessageBox.tsx). Both draw the same text with the same
+   box metrics; the box's own text is transparent, so only its caret and selection show, over
+   the layer. */
+.message-box {
+  flex: 1;
+  display: flex;
+  position: relative;
+  background: var(--surface);
+  border-radius: 6px;
+}
+
+.message-box textarea {
+  position: relative;
+  color: transparent;
+  caret-color: var(--text);
+  background: transparent;
+}
+
+.message-box textarea::placeholder {
+  color: var(--muted);
+}
+
+.message-box textarea::selection {
+  color: transparent;
+  background: var(--accent-soft);
+}
+
+.message-preview {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  pointer-events: none;
+  border: 1px solid transparent;
+  padding: 7px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--text);
+}
+
+.message-preview .marker {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.message-preview .bold {
+  -webkit-text-stroke: 0.04em currentColor;
+}
+
+.message-preview .italic > span {
+  display: inline-block;
+  transform: skewX(-12deg);
+}
+
+.message-preview .code {
+  background: rgba(127, 135, 150, 0.18);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px rgba(127, 135, 150, 0.18);
+}
+
 .new-project {
   align-self: flex-start;
 }

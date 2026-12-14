@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { engine, messageOf, type SessionInfo } from "../lib/engine";
 import { counted, fileName } from "../lib/words";
 import { Markdown, YourMessage } from "./Markdown";
+import { MessageBox } from "./MessageBox";
 
 /** One line of the transcript. A note about a failed reply carries the question, for Retry. */
 type Line = { who: "you" | "ai" | "note"; text: string; retry?: string };
@@ -455,7 +456,7 @@ export function ChatPanel({
 
       {session.can_chat ? (
         <form className="composer" onSubmit={send}>
-          <textarea
+          <MessageBox
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {

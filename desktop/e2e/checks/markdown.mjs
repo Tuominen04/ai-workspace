@@ -27,6 +27,12 @@ const question = page.locator(".line.you").last();
 check("bold and code in the question are formatted", (await question.locator("strong").textContent()) === "rules" && (await question.locator("code").textContent()) === "dnf");
 check("a heading in the question stays as typed", (await question.locator("h1").count()) === 0 && (await question.textContent()).includes("# still plain"));
 
+await page.getByLabel("Message").fill("**But** `**` bolds, _this_ slants");
+const preview = page.locator(".message-preview");
+check("the message box shows formatting as you type", (await preview.locator(".bold").textContent()) === "But" && (await preview.locator(".code").textContent()) === "**" && (await preview.locator(".italic").textContent()) === "this");
+check("the message box keeps the markers as typed", (await preview.textContent()) === (await page.getByLabel("Message").inputValue()));
+await page.getByLabel("Message").fill("");
+
 const panel = await page.locator(".chat").boundingBox();
 const content = await page.locator(".content").boundingBox();
 const left = panel.x - content.x;
