@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { Markdown } from "./Markdown";
+import { Markdown, YourMessage } from "./Markdown";
 
 const html = (text: string) => renderToStaticMarkup(<Markdown text={text} />);
 
@@ -65,5 +65,24 @@ describe("Markdown replies", () => {
     const out = html("$\\href{https://example.com}{x}$");
     expect(out).not.toContain("<a ");
     expect(out).not.toContain('href="https://example.com"');
+  });
+});
+
+describe("your own messages", () => {
+  const yours = (text: string) => renderToStaticMarkup(<YourMessage text={text} />);
+
+  it("formats bold, italic and code", () => {
+    const out = yours("**But** I think `**` should bold, _this_ is *italic*");
+    expect(out).toContain("<strong>But</strong>");
+    expect(out).toContain("<code>**</code>");
+    expect(out).toContain("<em>this</em>");
+    expect(out).toContain("<em>italic</em>");
+  });
+
+  it("keeps headings, lists, links, HTML and dollars as typed", () => {
+    const out = yours("# not a heading\n1. not a list\n- nor this\n> nor a quote\n[x](http://e.com) <b>y</b> $5 &amp;");
+    for (const tag of ["<h1", "<ol", "<ul", "<blockquote", "<a ", "<b>"]) expect(out).not.toContain(tag);
+    expect(out).toContain("# not a heading\n1. not a list\n- nor this\n&gt; nor a quote");
+    expect(out).toContain("[x](http://e.com) &lt;b&gt;y&lt;/b&gt; $5 &amp;amp;");
   });
 });
