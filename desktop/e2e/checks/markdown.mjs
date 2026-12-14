@@ -6,9 +6,9 @@ const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
 await stubEngine(page);
 await page.goto(URL);
-await page.getByRole("button", { name: "security" }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
 await page.getByRole("tab", { name: "Chat" }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
+await page.getByRole("button", { name: "Start session in Security" }).click();
 await page.getByLabel("Message").fill("Testing security agent. What are your **rules** for `dnf`?\n# still plain");
 await page.keyboard.press("Enter");
 // Wait for the finished reply, not the one still streaming in.

@@ -13,9 +13,9 @@ use crate::workspace::{
     CreatedProject, Deleted, PermissionGrantResult, PermissionRevokeResult, PermissionViewOptions,
     PermissionViewSnapshot, Project, ProjectMetadata, ValidationResult, archive_project,
     clone_project, create_project, delete_project, discover_archived_projects, discover_projects,
-    grant_temporary_permission, inspect_project, now_unix, rename_project, restore_project,
-    revoke_temporary_permission, save_session_note, set_base_exclusions, set_project_model,
-    validate_workspace, view_permissions,
+    grant_temporary_permission, inspect_project, now_unix, project_display_name, rename_project,
+    restore_project, revoke_temporary_permission, save_session_note, set_base_exclusions,
+    set_project_description, set_project_model, validate_workspace, view_permissions,
 };
 use std::path::PathBuf;
 
@@ -141,6 +141,25 @@ impl Engine {
         self.enforce_validation_gate(GatedOperation::ProjectSetModel)?;
         let config = load_workspace_config(&self.paths)?;
         set_project_model(&self.paths, &config, name, model)
+    }
+
+    /// Sets project `name`'s description in its `project.toml`. Gated like the model.
+    pub fn set_project_description(
+        &self,
+        name: &str,
+        description: &str,
+    ) -> Result<(Project, ProjectMetadata)> {
+        self.require_workspace()?;
+        self.paths.ensure_layout()?;
+        self.enforce_validation_gate(GatedOperation::ProjectSetDescription)?;
+        let config = load_workspace_config(&self.paths)?;
+        set_project_description(&self.paths, &config, name, description)
+    }
+
+    /// The name `project` is shown by, or `None` when its `project.toml` cannot be read (a front
+    /// end then shows the folder name). Works for archived projects too.
+    pub fn display_name(&self, project: &Project) -> Option<String> {
+        project_display_name(&self.paths, project)
     }
 
     /// The Markdown files in `Base/` a context may read, relative to it with `/` between

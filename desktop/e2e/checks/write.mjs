@@ -19,14 +19,14 @@ const browser = await launch();
   await page.getByLabel("Project name").fill("Home Lab");
   await page.getByLabel("Project description").fill("Switches and VLANs");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await page.getByRole("button", { name: "Start session in home-lab" }).waitFor();
-  check("a new project appears and is selected", (await page.getByRole("button", { name: "home-lab", exact: true }).getAttribute("class")).includes("active"));
+  await page.getByRole("button", { name: "Start session in Home Lab" }).waitFor();
+  check("a new project appears and is selected", (await page.getByRole("button", { name: "Home Lab", exact: true }).getAttribute("class")).includes("active"));
   check("a new project opens on its chat", (await page.getByRole("tab", { name: "Chat" }).getAttribute("aria-selected")) === "true");
   await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("heading", { name: "Home Lab" }).waitFor();
 
   // Grant and revoke.
-  await page.getByRole("button", { name: "security" }).click();
+  await page.getByRole("button", { name: "Security", exact: true }).click();
   await page.getByRole("tab", { name: "Permissions" }).click();
   await page.getByText("2 permissions").waitFor();
   check("the default grants are listed", (await page.locator(".grant").count()) === 2);
@@ -123,7 +123,7 @@ const browser = await launch();
   const page = await browser.newPage({ viewport: { width: 1100, height: 750 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   await stubEngine(page);
   await page.goto(URL);
-  await page.getByRole("button", { name: "security" }).click();
+  await page.getByRole("button", { name: "Security", exact: true }).click();
   await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("heading", { name: "Security" }).waitFor();
   await page.getByRole("button", { name: "Change" }).click();

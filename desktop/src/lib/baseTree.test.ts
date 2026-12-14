@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { buildTree, entriesFor, filesUnder, isExcluded } from "./baseTree";
 
-const files = ["Common/a.md", "Fedora/dnf.md", "Fedora/old/x.md", "Fedora/old/y.md", "top.md"];
+const files = [
+  "Common/a.md",
+  "Fedora/dnf.md",
+  "Fedora/old/x.md",
+  "Fedora/old/y.md",
+  "top.md",
+];
 
 describe("buildTree", () => {
   it("nests folders and keeps every file", () => {
@@ -11,7 +17,11 @@ describe("buildTree", () => {
     expect(root.files).toEqual(["top.md"]);
     const fedora = root.folders[1]!;
     expect(fedora.folders[0]?.path).toBe("Fedora/old");
-    expect(filesUnder(fedora)).toEqual(["Fedora/dnf.md", "Fedora/old/x.md", "Fedora/old/y.md"]);
+    expect(filesUnder(fedora)).toEqual([
+      "Fedora/dnf.md",
+      "Fedora/old/x.md",
+      "Fedora/old/y.md",
+    ]);
   });
 });
 
@@ -27,7 +37,11 @@ describe("entriesFor", () => {
   const root = buildTree(files);
 
   it("saves a whole folder as one entry", () => {
-    const excluded = new Set(["Fedora/dnf.md", "Fedora/old/x.md", "Fedora/old/y.md"]);
+    const excluded = new Set([
+      "Fedora/dnf.md",
+      "Fedora/old/x.md",
+      "Fedora/old/y.md",
+    ]);
     expect(entriesFor(root, excluded, [])).toEqual(["Fedora"]);
   });
 
@@ -37,6 +51,8 @@ describe("entriesFor", () => {
   });
 
   it("keeps entries that name nothing in Base", () => {
-    expect(entriesFor(root, new Set(), ["Fedora/dnf.md", "Gone"])).toEqual(["Gone"]);
+    expect(entriesFor(root, new Set(), ["Fedora/dnf.md", "Gone"])).toEqual([
+      "Gone",
+    ]);
   });
 });

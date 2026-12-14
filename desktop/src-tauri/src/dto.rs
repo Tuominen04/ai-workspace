@@ -80,15 +80,20 @@ impl CommandError {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
 pub struct ProjectSummary {
+    /// The folder name, which identifies the project.
     pub name: String,
     pub path: String,
+    /// The name it is shown by: its `display_name`, or the folder name when its project file
+    /// cannot be read.
+    pub display_name: String,
 }
 
-impl From<&Project> for ProjectSummary {
-    fn from(project: &Project) -> Self {
+impl ProjectSummary {
+    pub fn new(project: &Project, display_name: Option<String>) -> Self {
         Self {
             name: project.name.clone(),
             path: path_text(&project.path),
+            display_name: display_name.unwrap_or_else(|| project.name.clone()),
         }
     }
 }
@@ -136,16 +141,16 @@ impl WorkspaceStatus {
     pub fn new(
         paths: &WorkspacePaths,
         source: &RootSource,
-        projects: &[Project],
-        archived: &[Project],
+        projects: Vec<ProjectSummary>,
+        archived: Vec<ProjectSummary>,
     ) -> Self {
         Self {
             root: path_text(&paths.root),
             root_source: source.describe(),
             base: path_text(&paths.base),
             projects_dir: path_text(&paths.projects),
-            projects: projects.iter().map(ProjectSummary::from).collect(),
-            archived: archived.iter().map(ProjectSummary::from).collect(),
+            projects,
+            archived,
             initialized: true,
             platform: Platform::current(),
         }
@@ -155,7 +160,7 @@ impl WorkspaceStatus {
     pub fn uninitialized(paths: &WorkspacePaths, source: &RootSource) -> Self {
         Self {
             initialized: false,
-            ..Self::new(paths, source, &[], &[])
+            ..Self::new(paths, source, Vec::new(), Vec::new())
         }
     }
 }

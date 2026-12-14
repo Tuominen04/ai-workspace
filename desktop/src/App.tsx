@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { ChatPanel } from "./components/ChatPanel";
 import { ConfigPanel } from "./components/ConfigPanel";
 import { DeleteDialog } from "./components/DeleteDialog";
-import { RenameDialog } from "./components/RenameDialog";
 import { PermissionsPanel } from "./components/PermissionsPanel";
 import { Failure } from "./components/Failure";
 import { Overview } from "./components/Overview";
@@ -19,6 +18,7 @@ import {
   type ProjectRenamed,
   type SessionInfo,
 } from "./lib/engine";
+import { ProjectNames, shownNames } from "./lib/projectNames";
 import { trashWords } from "./lib/system";
 import { useLoad } from "./lib/useLoad";
 
@@ -70,9 +70,11 @@ function Workspace() {
   } | null>(null);
   // Set while the window waits to close until the open chat is saved or let go.
   const [quitting, setQuitting] = useState(false);
+  const shown = useMemo(
+    () => shownNames(status.state === "ready" ? status.value : null),
+    [status],
+  );
 
-  // The project being renamed, while its dialog is open.
-  const [renaming, setRenaming] = useState<string | null>(null);
   // What the last delete did, shown until the next selection.
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -135,14 +137,13 @@ function Workspace() {
     const trash = trashWords(status.state === "ready" ? status.value.platform : "linux");
     setNotice(
       deleted.erased
-        ? `Erased ${deleted.name}.`
-        : `Moved ${deleted.name} to the ${trash.name}. ${trash.restore} if you need it back.`,
+        ? `Erased ${shown(deleted.name)}.`
+        : `Moved ${shown(deleted.name)} to the ${trash.name}. ${trash.restore} if you need it back.`,
     );
   }
 
   /** A project was renamed: it is selected under its new name, on its Overview. */
   function renamedDone(renamed: ProjectRenamed) {
-    setRenaming(null);
     if (renamed.session_closed) setSession(null);
     refresh();
     select(renamed.project.name);
@@ -176,122 +177,117 @@ function Workspace() {
   }
 
   return (
-    <div className="app">
-      <Sidebar
-        status={status}
-        selected={project}
-        sessionProject={session?.project ?? null}
-        selectedArchived={archived}
-        showArchived={showArchived}
-        onShowArchived={setShowArchived}
-        onSelect={select}
-        onSelectArchived={selectArchived}
-        onArchived={archivedDone}
-        onRestored={restoredDone}
-        onCloned={clonedDone}
-        onDelete={(name, isArchived) =>
-          setDeleting({ name, archived: isArchived })
-        }
-        onRename={setRenaming}
-        onRefresh={refresh}
-        onCreated={(created) => {
-          refresh();
-          select(created);
-        }}
-      />
-      <main className="main">
-        <div className="tabs" role="tablist">
-          {tabs.map((name) => (
-            <button
-              type="button"
-              role="tab"
-              key={name}
-              aria-selected={tab === name}
-              className={tab === name ? "tab active" : "tab"}
-              onClick={() => setTab(name)}
-            >
-              {name}
-              {name === "Chat" && session !== null && (
-                <span className="dot" aria-label="session open" />
-              )}
-            </button>
-          ))}
-        </div>
-        <div className="content">
-          {notice && (
-            <p className="notice" role="status">
-              {notice}
-            </p>
-          )}
-          {tab === "Overview" &&
-            (status.state === "ready" ? (
-              <Overview
-                status={status.value}
-                project={project}
-                archived={archived}
-                onArchived={archivedDone}
-                onRestored={restoredDone}
-                onCloned={clonedDone}
-                onDelete={(name, isArchived) =>
-                  setDeleting({ name, archived: isArchived })
-                }
-                onRename={setRenaming}
-                onInitialized={refresh}
-              />
-            ) : status.state === "failed" ? (
-              <section className="panel">
-                <Failure message={status.message} kind={status.kind} />
-              </section>
-            ) : (
-              <p className="muted panel">Reading the workspace…</p>
-            ))}
-          {tab === "Validation" && <ValidationPanel onChanged={refresh} />}
-          {tab === "Search" && <SearchPanel project={project} />}
-          {/* Always mounted, only hidden on other tabs: the conversation, a half-typed message
-              and a reply still on its way survive switching tabs, until the session ends or the
-              app closes. */}
-          <div className="tab-page" hidden={project === null || tab !== "Chat"}>
-            <ChatPanel
-              project={project}
-              session={session}
-              onSession={setSession}
-              quitting={quitting}
-              onQuit={() => void engine.app.quit()}
-              onCancelQuit={() => setQuitting(false)}
-            />
-          </div>
-          {tab === "Permissions" && project !== null && (
-            <PermissionsPanel project={project} onChanged={refreshChatContext} />
-          )}
-          {tab === "Configuration" && (
-            <ConfigPanel
-              onChanged={(change) => {
-                if (change.sessionClosed) setSession(null);
-                // Configuration is a whole-workspace tab, so no project is selected here; stay on
-                // it so its confirmation stays visible.
-                if (change.folder) setProject(null);
-                refresh();
-              }}
-            />
-          )}
-        </div>
-      </main>
-      {renaming && (
-        <RenameDialog
-          name={renaming}
+    <ProjectNames.Provider value={shown}>
+      <div className="app">
+        <Sidebar
+          status={status}
+          selected={project}
+          sessionProject={session?.project ?? null}
+          selectedArchived={archived}
+          showArchived={showArchived}
+          onShowArchived={setShowArchived}
+          onSelect={select}
+          onSelectArchived={selectArchived}
+          onArchived={archivedDone}
+          onRestored={restoredDone}
+          onCloned={clonedDone}
+          onDelete={(name, isArchived) =>
+            setDeleting({ name, archived: isArchived })
+          }
           onRenamed={renamedDone}
-          onCancel={() => setRenaming(null)}
+          onRefresh={refresh}
+          onCreated={(created) => {
+            refresh();
+            select(created);
+          }}
         />
-      )}
-      {deleting && (
-        <DeleteDialog
-          name={deleting.name}
-          archived={deleting.archived}
-          platform={status.state === "ready" ? status.value.platform : "linux"}
-          onDeleted={deletedDone}
-          onCancel={() => setDeleting(null)}
-        />
-      )}
-    </div>
+        <main className="main">
+          <div className="tabs" role="tablist">
+            {tabs.map((name) => (
+              <button
+                type="button"
+                role="tab"
+                key={name}
+                aria-selected={tab === name}
+                className={tab === name ? "tab active" : "tab"}
+                onClick={() => setTab(name)}
+              >
+                {name}
+                {name === "Chat" && session !== null && (
+                  <span className="dot" aria-label="session open" />
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="content">
+            {notice && (
+              <p className="notice" role="status">
+                {notice}
+              </p>
+            )}
+            {tab === "Overview" &&
+              (status.state === "ready" ? (
+                <Overview
+                  status={status.value}
+                  project={project}
+                  archived={archived}
+                  onArchived={archivedDone}
+                  onRestored={restoredDone}
+                  onCloned={clonedDone}
+                  onDelete={(name, isArchived) =>
+                    setDeleting({ name, archived: isArchived })
+                  }
+                  onRenamed={renamedDone}
+                  onInitialized={refresh}
+                />
+              ) : status.state === "failed" ? (
+                <section className="panel">
+                  <Failure message={status.message} kind={status.kind} />
+                </section>
+              ) : (
+                <p className="muted panel">Reading the workspace…</p>
+              ))}
+            {tab === "Validation" && <ValidationPanel onChanged={refresh} />}
+            {tab === "Search" && <SearchPanel project={project} />}
+            {/* Always mounted, only hidden on other tabs: the conversation, a half-typed message
+                and a reply still on its way survive switching tabs, until the session ends or the
+                app closes. */}
+            <div className="tab-page" hidden={project === null || tab !== "Chat"}>
+              <ChatPanel
+                project={project}
+                session={session}
+                onSession={setSession}
+                quitting={quitting}
+                onQuit={() => void engine.app.quit()}
+                onCancelQuit={() => setQuitting(false)}
+              />
+            </div>
+            {tab === "Permissions" && project !== null && (
+              <PermissionsPanel project={project} onChanged={refreshChatContext} />
+            )}
+            {tab === "Configuration" && (
+              <ConfigPanel
+                onChanged={(change) => {
+                  if (change.sessionClosed) setSession(null);
+                  // Configuration is a whole-workspace tab, so no project is selected here; stay on
+                  // it so its confirmation stays visible.
+                  if (change.folder) setProject(null);
+                  refresh();
+                }}
+              />
+            )}
+          </div>
+        </main>
+        {deleting && (
+          <DeleteDialog
+            name={deleting.name}
+            archived={deleting.archived}
+            platform={status.state === "ready" ? status.value.platform : "linux"}
+            onDeleted={deletedDone}
+            onCancel={() => setDeleting(null)}
+          />
+        )}
+      </div>
+    </ProjectNames.Provider>
   );
 }

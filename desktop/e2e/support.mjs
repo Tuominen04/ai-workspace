@@ -139,8 +139,9 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
         workspace_status: () => ({
           ...fixture.status,
           initialized: window.__initialized ?? fixture.status.initialized,
-          projects: [...projects],
-          archived: [...archived],
+          // Listed by display name, the folder name when the stub has no details for it.
+          projects: projects.map((p) => ({ ...p, display_name: fixture.details[p.name]?.display_name ?? p.name })),
+          archived: archived.map((p) => ({ ...p, display_name: fixture.details[p.name]?.display_name ?? p.name })),
         }),
         // Archive and restore move a project between the two lists; a taken name is refused.
         project_archive: ({ name }) => {
@@ -187,7 +188,8 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           const path = `/home/me/AI/Projects/${slug}`;
           projects.push({ name: slug, path });
           const source = fixture.details[name] ?? fixture.details.security;
-          fixture.details[slug] = { ...source, name: slug, path, display_name: `${source.display_name} (Clone)` };
+          const shown = fixture.details[name]?.display_name ?? name;
+          fixture.details[slug] = { ...source, name: slug, path, display_name: `${shown} (Clone)` };
           return fixture.details[slug];
         },
         project_restore: ({ name }) => {
@@ -250,6 +252,10 @@ export async function stubEngine(page, { fixture = FIXTURE, failures = {} } = {}
           "Identity/about-me.md",
           "Linux/systemd.md",
         ],
+        project_set_description: ({ name, description }) => {
+          fixture.details[name] = { ...fixture.details[name], description: description.trim() };
+          return fixture.details[name];
+        },
         project_set_base_exclude: ({ name, entries }) => {
           fixture.details[name] = { ...fixture.details[name], base_exclude: entries };
           return fixture.details[name];

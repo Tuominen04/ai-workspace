@@ -7,13 +7,14 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
 
 ## What it does
 
-- **Sidebar** — **Whole workspace** at the top, then the projects; a dot marks the project with
-  an open chat session. **New project** creates one (name and an optional description).
-  Right-clicking a project (or the context-menu key) offers **Rename…**, **Clone**, **Archive**
-  and **Delete…**. **Archived (N)** at the
+- **Sidebar** — **Whole workspace** at the top, then the projects by display name (the folder
+  name if `project.toml` cannot be read); a dot marks the project with an open chat session.
+  **New project** creates one (name and an optional description). Right-clicking a project
+  (or the context-menu key), or the **⋯** button shown on hover or focus, offers **Rename**,
+  **Clone**, **Archive** and **Delete**; double-clicking a name renames it in place (spec 014). **Archived (N)** at the
   bottom switches the sidebar to the archived projects (`Projects/Archive/`), with **← Projects**
   to go back; an archived project shows only a read-only Overview with **Restore**, also in its
-  right-click menu, which moves it back among the projects, and **Delete…** (ADR-0015).
+  right-click menu, which moves it back among the projects, and **Delete** (ADR-0015).
 - **Tabs** — the whole workspace shows **Overview**, **Validation**, **Search** and
   **Configuration**; a project shows **Chat** (opened first), **Overview**, **Search** and
   **Permissions**. Each tab's page is a centred column. An open chat session survives switching
@@ -24,13 +25,17 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
   in the project's `project.toml`. **Archive** moves the project, unchanged, into
   `Projects/Archive/` (ending an open chat session in it first); it is offered even when the
   project's details cannot load. A name already taken there is refused with "Already exists".
-  **Rename…** changes the project's name and moves its folder to match ("Home Security" becomes
-  `Projects/home-security`); the dialog shows the folder before saving. An open chat session in
+  The name and the description are edited in place (spec 014): pointing at either shows a
+  text-box outline and ✎; double-clicking, ✎ or **Rename** turns it into a text box (Enter or
+  leaving it saves, Escape cancels, Shift+Enter is a new line in the description). The
+  description is saved as `description` in `project.toml`; `README.md` is not touched.
+  Renaming changes the project's name and moves its folder to match ("Home Security" becomes
+  `Projects/home-security`); a line under the box shows the folder before saving. An open chat session in
   the project is ended and its temporary grants end; a taken folder is refused with "Already
   exists". Archived projects are restored before renaming.
   **Clone** copies the project, files and past sessions included, into `<folder>-clone` with
   the display name "<name> (Clone)" and opens it; the clone starts with no temporary grants,
-  and an existing `<folder>-clone` is refused with "Already exists". **Delete…** asks first,
+  and an existing `<folder>-clone` is refused with "Already exists". **Delete** asks first,
   then moves the project folder to the desktop Trash, where the Files app can restore it (GNOME
   can empty the Trash after 30 days: Settings → Privacy & Security → File History & Trash), or
   on Windows to the Recycle Bin. If the Trash cannot take the folder, a second warning offers to erase it permanently; Cancel

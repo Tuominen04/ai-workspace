@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { engine, messageOf, type SessionInfo } from "../lib/engine";
+import { useShownName } from "../lib/projectNames";
 import { counted, fileName } from "../lib/words";
 import { Markdown, YourMessage } from "./Markdown";
 import { MessageBox } from "./MessageBox";
@@ -35,6 +36,7 @@ export function ChatPanel({
   onCancelQuit,
 }: Props) {
   const [lines, setLines] = useState<Line[]>([]);
+  const shown = useShownName();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<
     null | "opening" | "waiting" | "closing" | "drafting" | "saving"
@@ -151,7 +153,7 @@ export function ChatPanel({
       if (closed)
         notes.push({
           who: "note",
-          text: `Session in ${closed.project} closed; ${counted(closed.revoked, "temporary permission")} revoked.`,
+          text: `Session in ${shown(closed.project)} closed; ${counted(closed.revoked, "temporary permission")} revoked.`,
         });
       setLines(notes);
       if (quitting) onQuit();
@@ -253,14 +255,14 @@ export function ChatPanel({
         ) : (
           <>
             <p>
-              Start a session in <strong>{project}</strong>. The project&apos;s
+              Start a session in <strong>{shown(project)}</strong>. The project&apos;s
               files become the model&apos;s context; nothing leaves this
               computer.
             </p>
             <button type="button" onClick={open} disabled={busy !== null}>
               {busy === "opening"
                 ? "Starting… (this can start Ollama)"
-                : `Start session in ${project}`}
+                : `Start session in ${shown(project)}`}
             </button>
           </>
         )}
@@ -281,7 +283,7 @@ export function ChatPanel({
   return (
     <section className="panel chat">
       <header className="panel-head">
-        <h2>Chat · {session.project}</h2>
+        <h2>Chat · {shown(session.project)}</h2>
         <button
           type="button"
           className="quiet"
@@ -409,7 +411,8 @@ export function ChatPanel({
 
       {project !== null && project !== session.project && (
         <p className="muted small">
-          This session is in {session.project}. End it to start one in {project}
+          This session is in {shown(session.project)}. End it to start one in{" "}
+          {shown(project)}
           .
         </p>
       )}

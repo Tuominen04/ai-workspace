@@ -140,6 +140,9 @@ export const engine = {
     /** Sets the Ollama model a project uses; `null` returns it to the workspace default. */
     setModel: (name: string, model: string | null) =>
       call<ProjectDetails>("project_set_model", { name, model }),
+    /** Sets a project's description in its project.toml (spec 014). */
+    setDescription: (name: string, description: string) =>
+      call<ProjectDetails>("project_set_description", { name, description }),
     /** Sets the Base folders or files a project leaves out of its context and search (ADR-0023). */
     setBaseExclude: (name: string, entries: string[]) =>
       call<ProjectDetails>("project_set_base_exclude", { name, entries }),
