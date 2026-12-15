@@ -30,6 +30,9 @@ bump pull request renames that section to the new version (see `docs/release.md`
   project and `Session` notes, and only then `Base` and granted notes.
 - The user guide explains what to put in each project folder, that only Markdown is read,
   and that everything shares one context budget.
+- A chat reply that stops arriving for five minutes now fails with "Ollama sent nothing for 300
+  seconds" rather than a bare timeout error. Under the hood the app moved to version 3 of its
+  HTTP client, ureq (issue #63).
 - The documentation under `docs/` is brought up to date: verifying a download covers the
   Windows setup `.exe`, the runtime and context-builder pages are finished, and two outdated
   pages (`workspace.md`, `future.md`) are removed.
