@@ -62,13 +62,25 @@ export class Driver {
     const until = Date.now() + timeout;
     while (Date.now() < until) {
       for (const id of await this.findAll(selector).catch(() => [])) {
-        const shown = await this.call("GET", this.s(`/element/${id}/displayed`)).catch(() => false);
-        if (shown) return id;
-        last = "matched, but not shown";
+        const shown = await this.shown(id).catch((error) => error);
+        if (shown === true) return id;
+        last = shown === false ? "matched, but not shown" : `matched, but: ${shown.message}`;
       }
       await sleep(250);
     }
     throw new Error(`timed out after ${timeout / 1000} s waiting for ${selector} (${last})`);
+  }
+
+  /**
+   * Whether the element is on screen, asked of the page: WebKitWebDriver's own "displayed" call
+   * answers no for the sidebar's project buttons, which are visible and can be clicked.
+   */
+  shown(id) {
+    return this.execute(
+      `const element = arguments[0], box = element.getBoundingClientRect();
+       return box.width > 0 && box.height > 0 && element.checkVisibility({ opacityProperty: true, visibilityProperty: true });`,
+      { "element-6066-11e4-a52e-4f735466cecf": id },
+    );
   }
 
   /**
@@ -120,6 +132,12 @@ export class Driver {
       await this.call("POST", this.s(`/element/${id}/clear`), {}).catch(() => {});
       await this.call("POST", this.s(`/element/${id}/value`), { text });
     });
+  }
+
+  /** Types into a box that opened with its text selected, replacing it. No clear first: that
+   * takes the focus away, which saves and closes an in-place editor. */
+  async typeOver(selector, text, options) {
+    await this.onElement(selector, options, (id) => this.call("POST", this.s(`/element/${id}/value`), { text }));
   }
 
   /** Runs `script` in the window (`arguments[0]`… are `args`) and returns its result. */
