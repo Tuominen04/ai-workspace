@@ -297,9 +297,13 @@ fn delete_project_with(
     let folder = existing_folder_name(&dir, name)?;
     let path = dir.join(folder);
     match to_trash(&path) {
-        Ok(()) => Ok((path, Deleted::Trashed)),
+        Ok(()) => {
+            forget_grants(paths, &path, None)?;
+            Ok((path, Deleted::Trashed))
+        }
         Err(_) if erase_without_trash => {
             fs::remove_dir_all(&path).map_err(|error| map_path_error(&path, error))?;
+            forget_grants(paths, &path, None)?;
             Ok((path, Deleted::Erased))
         }
         Err(reason) => Err(AppError::TrashUnavailable { path, reason }),
@@ -1002,6 +1006,7 @@ pub fn grant_temporary_permission(
     {
         existing.status = PermissionStatus::Active;
         let existing_grant = existing.clone();
+        record_grant(paths, project, &canonical_str)?;
         save_permission_set(paths, project, &set)?;
         append_permission_event(
             paths,
@@ -1034,6 +1039,7 @@ pub fn grant_temporary_permission(
         source: "user-grant".to_string(),
     };
     set.temporary_grants.push(grant.clone());
+    record_grant(paths, project, &canonical_str)?;
 
     save_permission_set(paths, project, &set)?;
     append_permission_event(
@@ -1072,6 +1078,7 @@ pub fn revoke_temporary_permission(
     let index =
         maybe_index.ok_or_else(|| AppError::PermissionGrantNotFound(requested_path.to_string()))?;
     let removed = set.temporary_grants.remove(index);
+    forget_grants(paths, &project.path, Some(&removed.canonical_path))?;
     save_permission_set(paths, project, &set)?;
 
     append_permission_event(
@@ -1101,9 +1108,11 @@ pub fn view_permissions(
 ) -> Result<PermissionViewSnapshot> {
     let mut set = initialize_permission_session(paths, project)?;
     let mut status_events: Vec<PermissionEvent> = Vec::new();
+    let record = load_grant_record(paths)?;
 
     for grant in &mut set.temporary_grants {
-        let is_available = PathBuf::from(&grant.canonical_path).exists();
+        let is_available = PathBuf::from(&grant.canonical_path).exists()
+            && record.holds(&project.path, &grant.canonical_path);
         let new_status = if is_available {
             PermissionStatus::Active
         } else {
@@ -1223,6 +1232,8 @@ pub fn terminate_permission_session(paths: &WorkspacePaths, project: &Project) -
         )?;
     }
 
+    forget_grants(paths, &project.path, None)?;
+
     let permissions_path = paths.project_permissions_file(&project.path);
     if permissions_path.exists() {
         fs::remove_file(&permissions_path)
@@ -1259,13 +1270,94 @@ fn load_permission_set(
 
     let raw = fs::read_to_string(&permissions_path)
         .map_err(|error| map_path_error(&permissions_path, error))?;
-    let parsed = toml::from_str::<SessionPermissionSet>(&raw).map_err(|error| {
+    let mut parsed = toml::from_str::<SessionPermissionSet>(&raw).map_err(|error| {
         AppError::Message(format!(
             "invalid permission session artifact at {}: {error}",
             permissions_path.display()
         ))
     })?;
+    // The file travels with the project folder; only a grant made on this computer counts.
+    let record = load_grant_record(paths)?;
+    for grant in &mut parsed.temporary_grants {
+        if !record.holds(&project.path, &grant.canonical_path) {
+            grant.status = PermissionStatus::Unavailable;
+        }
+    }
     Ok(Some(parsed))
+}
+
+/// The temporary grants made on this computer (ADR-0026).
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct GrantRecord {
+    #[serde(default)]
+    grants: Vec<RecordedGrant>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct RecordedGrant {
+    project: String,
+    path: String,
+}
+
+impl GrantRecord {
+    fn holds(&self, project_root: &Path, granted: &str) -> bool {
+        let project = project_root.display().to_string();
+        self.grants
+            .iter()
+            .any(|entry| same_path(&entry.project, &project) && same_path(&entry.path, granted))
+    }
+}
+
+fn load_grant_record(paths: &WorkspacePaths) -> Result<GrantRecord> {
+    let file = &paths.grant_record;
+    if !file.exists() {
+        return Ok(GrantRecord::default());
+    }
+    let raw = fs::read_to_string(file).map_err(|error| map_path_error(file, error))?;
+    toml::from_str(&raw).map_err(|error| {
+        AppError::Message(format!(
+            "invalid grant record at {}: {error}",
+            file.display()
+        ))
+    })
+}
+
+fn save_grant_record(paths: &WorkspacePaths, record: &GrantRecord) -> Result<()> {
+    let file = &paths.grant_record;
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent).map_err(|error| map_path_error(parent, error))?;
+    }
+    let serialized = toml::to_string_pretty(record).map_err(|error| {
+        AppError::Message(format!("failed to serialize the grant record: {error}"))
+    })?;
+    fs::write(file, serialized).map_err(|error| map_path_error(file, error))
+}
+
+fn record_grant(paths: &WorkspacePaths, project: &Project, granted: &str) -> Result<()> {
+    let mut record = load_grant_record(paths)?;
+    if record.holds(&project.path, granted) {
+        return Ok(());
+    }
+    record.grants.push(RecordedGrant {
+        project: project.path.display().to_string(),
+        path: granted.to_string(),
+    });
+    save_grant_record(paths, &record)
+}
+
+/// Drops the project's recorded grants: the one for `granted`, or all of them.
+fn forget_grants(paths: &WorkspacePaths, project_root: &Path, granted: Option<&str>) -> Result<()> {
+    let mut record = load_grant_record(paths)?;
+    let project = project_root.display().to_string();
+    let before = record.grants.len();
+    record.grants.retain(|entry| {
+        !(same_path(&entry.project, &project)
+            && granted.is_none_or(|path| same_path(&entry.path, path)))
+    });
+    if record.grants.len() == before {
+        return Ok(());
+    }
+    save_grant_record(paths, &record)
 }
 
 fn save_permission_set(

@@ -143,6 +143,15 @@ On Windows the path is written with backslashes, for example
 backslashes as they are). The format is the same on both systems; paths stored in the
 workspace's own files are in the form of the system that wrote them.
 
+The same folder holds `grants.toml`, the temporary grants made on this computer (ADR-0026);
+a grant in a project's `permissions.toml` is read only when it is listed there too:
+
+```toml
+[[grants]]
+project = "/home/me/AI-Workspace/Projects/home-lab"
+path = "/home/me/granted"
+```
+
 The `AI_WORKSPACE_HOME` environment variable, when set, decides instead. The app's only other
 state is the light or dark theme, kept in the window's own storage.
 

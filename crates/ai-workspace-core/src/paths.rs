@@ -13,6 +13,7 @@ pub const WORKSPACE_ROOT_ENV: &str = "AI_WORKSPACE_HOME";
 
 const USER_CONFIG_DIR_NAME: &str = "ai-workspace";
 const USER_CONFIG_FILE_NAME: &str = "config.toml";
+const GRANT_RECORD_FILE_NAME: &str = "grants.toml";
 
 /// Where the workspace folder was chosen from, highest priority first.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,6 +53,10 @@ pub struct WorkspacePaths {
     pub cache: PathBuf,
     pub logs: PathBuf,
     pub config: PathBuf,
+    /// Where the temporary grants made on this computer are recorded (ADR-0026): next to the
+    /// per-user settings file, so a copied project folder cannot bring a grant with it. With
+    /// [`WorkspacePaths::from_root`] alone it is inside the workspace's `Config/`.
+    pub grant_record: PathBuf,
 }
 
 impl WorkspacePaths {
@@ -65,7 +70,7 @@ impl WorkspacePaths {
     pub fn detect_with_source() -> Result<(Self, RootSource)> {
         if let Some(explicit_root) = env_root_override() {
             return Ok((
-                Self::from_root(resolved_root(explicit_root)),
+                Self::for_this_user(resolved_root(explicit_root))?,
                 RootSource::Environment,
             ));
         }
@@ -79,15 +84,22 @@ impl WorkspacePaths {
         let config_file = user_config_file()?;
         if let Some(root) = read_user_root(&config_file)? {
             return Ok((
-                Self::from_root(resolved_root(root)),
+                Self::for_this_user(resolved_root(root))?,
                 RootSource::UserConfig(config_file),
             ));
         }
 
         Ok((
-            Self::from_root(resolved_root(home_dir()?.join(AI_ROOT_NAME))),
+            Self::for_this_user(resolved_root(home_dir()?.join(AI_ROOT_NAME)))?,
             RootSource::Default,
         ))
+    }
+
+    /// The layout of `root`, recording grants in the per-user settings folder.
+    fn for_this_user(root: PathBuf) -> Result<Self> {
+        let mut paths = Self::from_root(root);
+        paths.grant_record = user_config_file()?.with_file_name(GRANT_RECORD_FILE_NAME);
+        Ok(paths)
     }
 
     pub fn from_root(root: PathBuf) -> Self {
@@ -97,6 +109,7 @@ impl WorkspacePaths {
             cache: root.join("Cache"),
             logs: root.join("Logs"),
             config: root.join("Config"),
+            grant_record: root.join("Config").join(GRANT_RECORD_FILE_NAME),
             root,
         }
     }
