@@ -941,3 +941,26 @@ dependency but would not handle anything beyond single symbols.
 Status
 
 Accepted
+
+---
+
+## ADR-0025
+
+Release app tests in CI, as a trial (spec `specs/015-app-tests-in-ci/`). Amends points 2 and 4 of
+ADR-0018. Decided with the maintainer.
+
+1. **On GitHub's runners too.** Pull requests that build the packages run the release tests
+   against them, on Ubuntu with the `.deb` and on Windows with the setup `.exe`. A tag does not
+   run them, and they are not required checks. The runner still refuses to start under `CI`
+   unless the workflow sets `AIW_APP_TESTS_IN_CI`.
+2. **The workflow downloads Ollama and a small model.** Ollama is pinned and checked against its
+   SHA-256. The tests themselves still download nothing.
+3. **The checklist stays as it is** until the jobs have proved reliable over a few releases.
+
+Reason
+
+Running the tests on each machine by hand is most of the work of a release.
+
+Status
+
+Accepted

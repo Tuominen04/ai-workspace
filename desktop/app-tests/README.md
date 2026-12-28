@@ -1,8 +1,9 @@
 # Release tests
 
 The release checklist's mechanical steps, run against the **real app** through WebDriver
-(spec `specs/011-release-app-tests/`, ADR-0018). They run only on your own machines, by name:
-never in CI, and never with `npm test`, `npm run e2e` or `cargo test`. They run on Linux and,
+(spec `specs/011-release-app-tests/`, ADR-0018). They run by name on your own machines, and as a
+trial in CI for packaging and release pull requests (`.github/workflows/app-tests.yml`, spec
+015, ADR-0025); never with `npm test`, `npm run e2e` or `cargo test`. They run on Linux and,
 from 1.2, on Windows 11 (spec 012); what differs on Windows is in
 [On Windows](#on-windows).
 

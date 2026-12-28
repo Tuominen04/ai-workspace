@@ -17,6 +17,8 @@ on:
       - desktop/src-tauri/icons/**
       - .github/workflows/packages.yml
       - .github/workflows/release.yml
+      - .github/workflows/app-tests.yml
+      - desktop/app-tests/**
       # A release pull request: a version bump alone touches none of the paths above.
       - docs/checklist/v*.md
 
@@ -275,6 +277,13 @@ jobs:
           name: packages-windows
           path: dist-release/
           if-no-files-found: error
+
+  # The release tests against these packages (spec 015, ADR-0025). Not for a tag (`push`), so
+  # they cannot stop a release.
+  app-tests:
+    needs: [linux, windows]
+    if: github.event_name != 'push'
+    uses: ./.github/workflows/app-tests.yml
 
   # Every file of the release in one artifact, `packages`, with one SHA256SUMS for all of them.
   checksums:

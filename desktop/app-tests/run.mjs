@@ -1,5 +1,6 @@
 // The release tests (spec 011, ADR-0018): the release checklist's mechanical steps, run
-// against the real app through WebDriver. Only on the maintainer's own machines, by name:
+// against the real app through WebDriver. By name, on the maintainer's own machines, and in the
+// app-tests workflow (spec 015, ADR-0025):
 //
 //   npm run app-tests -- --model qwen3:1.7b            the installed app (.rpm or .deb)
 //   npm run app-tests -- --app ~/Downloads/ai-workspace-1.1.0-x86_64.AppImage
@@ -48,8 +49,9 @@ const IDLE_NAME = "idle";
 // WebView2's component updater first asked Microsoft about a minute after launch (ADR-0022).
 const IDLE_SECONDS = 90;
 
-if (process.env.CI) {
-  console.error("The release tests run only on the maintainer's own machines, never in CI (ADR-0018).");
+// The app-tests workflow sets AIW_APP_TESTS_IN_CI; nothing else in CI may start them.
+if (process.env.CI && process.env.AIW_APP_TESTS_IN_CI !== "1") {
+  console.error("The release tests run in CI only from the app-tests workflow (ADR-0025).");
   process.exit(2);
 }
 
