@@ -126,8 +126,9 @@ Three jobs:
   Settings → Apps entry, uninstalls it silently and checks that a workspace folder
   and settings file are left as they were. A last job writes one `SHA256SUMS` for
   all four files. The same workflow runs on pull requests that change the
-  packaging, so the files can be downloaded from that run and tried before a
-  release.
+  packaging, and on release pull requests (those with the filled-in checklist,
+  `docs/checklist/v<version>.md`), so the files can be downloaded from that run
+  and tried before a release.
 - **draft** (write access): takes the finished files, attests their build
   provenance and creates the draft release. It checks out no code and runs no
   project code.
