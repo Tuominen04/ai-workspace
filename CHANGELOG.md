@@ -14,6 +14,8 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 - A temporary grant is read only on the computer where it was made, so a copied project folder
   cannot bring one with it. Grants made before this version show as unavailable: grant again.
+- Requests to Ollama no longer use a proxy set in the environment (`HTTP_PROXY`, `ALL_PROXY`),
+  so they stay on this computer.
 
 ### Added
 
