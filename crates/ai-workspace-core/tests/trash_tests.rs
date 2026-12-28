@@ -1,5 +1,8 @@
 //! Deleting a project moves it to the desktop Trash (ADR-0015). One test in its own binary,
-//! because it points `XDG_DATA_HOME` at a temporary folder so no real Trash is touched.
+//! because it points `XDG_DATA_HOME` at a temporary folder so no real Trash is touched. Linux
+//! only: Windows' Recycle Bin cannot be pointed elsewhere, so there the release tests check it
+//! (spec 012, User Story 4).
+#![cfg(target_os = "linux")]
 
 use ai_workspace_core::Engine;
 use ai_workspace_core::paths::{RootSource, WorkspacePaths};
@@ -7,7 +10,6 @@ use ai_workspace_core::workspace::Deleted;
 use std::fs;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[cfg(target_os = "linux")]
 #[test]
 fn a_deleted_project_lands_in_the_trash_and_can_be_restored_from_there() {
     let unique = SystemTime::now()

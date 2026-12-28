@@ -7,7 +7,7 @@
 //! plain numbers.
 
 use ai_workspace_core::config::WorkspaceConfig;
-use ai_workspace_core::paths::{RootSource, WorkspacePaths};
+use ai_workspace_core::paths::{RootSource, WorkspacePaths, user_config_file};
 use ai_workspace_core::search::SearchOutcome;
 use ai_workspace_core::workspace::{
     Action, PermissionCategory, PermissionGrant, PermissionStatus, PermissionViewSnapshot, Project,
@@ -57,6 +57,7 @@ impl From<AppError> for CommandError {
             AppError::RuntimeRequestFailed(_) => "RuntimeRequestFailed",
             AppError::ModelNotInstalled { .. } => "ModelNotInstalled",
             AppError::RuntimeNotAnswering => "RuntimeNotAnswering",
+            AppError::PodmanNotSupported => "PodmanNotSupported",
             AppError::InvalidWorkspaceRoot { .. } => "InvalidWorkspaceRoot",
         };
         Self {
@@ -79,15 +80,40 @@ impl CommandError {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
 pub struct ProjectSummary {
+    /// The folder name, which identifies the project.
     pub name: String,
     pub path: String,
+    /// The name it is shown by: its `display_name`, or the folder name when its project file
+    /// cannot be read.
+    pub display_name: String,
 }
 
-impl From<&Project> for ProjectSummary {
-    fn from(project: &Project) -> Self {
+impl ProjectSummary {
+    pub fn new(project: &Project, display_name: Option<String>) -> Self {
         Self {
             name: project.name.clone(),
             path: path_text(&project.path),
+            display_name: display_name.unwrap_or_else(|| project.name.clone()),
+        }
+    }
+}
+
+/// The system the app runs on, so the interface names its places: the Trash or the Recycle
+/// Bin, and where Ollama keeps its models (spec 012).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export, export_to = "../../src/lib/bindings/")]
+#[serde(rename_all = "lowercase")]
+pub enum Platform {
+    Linux,
+    Windows,
+}
+
+impl Platform {
+    pub fn current() -> Self {
+        if cfg!(windows) {
+            Self::Windows
+        } else {
+            Self::Linux
         }
     }
 }
@@ -107,23 +133,26 @@ pub struct WorkspaceStatus {
     /// `false` when the folder holds no workspace yet: nothing was created, and Initialize
     /// creates it (issue #55).
     pub initialized: bool,
+    /// The system the app runs on.
+    pub platform: Platform,
 }
 
 impl WorkspaceStatus {
     pub fn new(
         paths: &WorkspacePaths,
         source: &RootSource,
-        projects: &[Project],
-        archived: &[Project],
+        projects: Vec<ProjectSummary>,
+        archived: Vec<ProjectSummary>,
     ) -> Self {
         Self {
             root: path_text(&paths.root),
             root_source: source.describe(),
             base: path_text(&paths.base),
             projects_dir: path_text(&paths.projects),
-            projects: projects.iter().map(ProjectSummary::from).collect(),
-            archived: archived.iter().map(ProjectSummary::from).collect(),
+            projects,
+            archived,
             initialized: true,
+            platform: Platform::current(),
         }
     }
 
@@ -131,7 +160,7 @@ impl WorkspaceStatus {
     pub fn uninitialized(paths: &WorkspacePaths, source: &RootSource) -> Self {
         Self {
             initialized: false,
-            ..Self::new(paths, source, &[], &[])
+            ..Self::new(paths, source, Vec::new(), Vec::new())
         }
     }
 }
@@ -183,6 +212,8 @@ pub struct ProjectDetails {
     pub specs_dir: String,
     pub resources_dir: String,
     pub session_dir: String,
+    /// Folders or files under Base this project leaves out of its context and search.
+    pub base_exclude: Vec<String>,
 }
 
 impl ProjectDetails {
@@ -198,6 +229,7 @@ impl ProjectDetails {
             specs_dir: metadata.specs_dir.clone(),
             resources_dir: metadata.resources_dir.clone(),
             session_dir: metadata.session_dir.clone(),
+            base_exclude: metadata.base_exclude.clone(),
         }
     }
 }
@@ -416,6 +448,8 @@ pub struct ChatReply {
     pub text: String,
     /// Earlier exchanges the model no longer sees because the conversation outgrew its window.
     pub left_out_exchanges: u32,
+    /// `true` when the reply stopped mid-answer because the model's window was full.
+    pub cut_off: bool,
     /// The session as it is now: its context list is the one the model was given with this
     /// message, so a grant made during the session shows up.
     pub session: SessionInfo,
@@ -439,6 +473,9 @@ pub struct WorkspaceSettings {
     pub root_source: String,
     /// The configuration file these settings were read from.
     pub config_file: String,
+    /// The per-user settings file where a chosen workspace folder is remembered:
+    /// `~/.config/ai-workspace/config.toml`, or `%APPDATA%\ai-workspace\config.toml` on Windows.
+    pub settings_file: String,
     /// The model used by projects that name none.
     pub default_model: String,
     /// How Ollama is started, in words: the installed command or a Podman container with
@@ -462,6 +499,9 @@ impl WorkspaceSettings {
             active_root: path_text(&paths.root),
             root_source: source.describe(),
             config_file: path_text(&paths.workspace_config_file()),
+            settings_file: user_config_file()
+                .map(|file| path_text(&file))
+                .unwrap_or_default(),
             default_model: config.default_model.clone(),
             runtime: runtime_text(config),
             project_metadata_file: config.project_metadata_file.clone(),
@@ -598,7 +638,7 @@ pub struct RootSaved {
 pub struct SwitchOffer {
     /// The folder the variable names, in use now.
     pub variable_root: String,
-    /// The folder Switch now would use: the saved one, else `~/AI`.
+    /// The folder Switch now would use: the saved one, else `~/AI-Workspace`.
     pub saved_root: String,
     /// Where that folder comes from, in words.
     pub saved_source: String,

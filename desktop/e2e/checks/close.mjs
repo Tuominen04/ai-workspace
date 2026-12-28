@@ -12,8 +12,8 @@ const calls = (command) => page.evaluate((c) => window.__calls.filter((x) => x.c
 const quit = () => page.evaluate(() => window.__quit === true);
 const asking = page.getByRole("group", { name: "End session" });
 
-await page.getByRole("button", { name: "security", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
+await page.getByRole("button", { name: "Security", exact: true }).click();
+await page.getByRole("button", { name: "Start session in Security" }).click();
 await page.getByLabel("Message").fill("What is open?");
 await page.keyboard.press("Enter");
 await page.locator(".line.ai:not(.streaming)").first().waitFor();
@@ -22,7 +22,7 @@ await page.locator(".line.ai:not(.streaming)").first().waitFor();
 await page.getByRole("button", { name: "Whole workspace" }).click();
 await page.evaluate(() => window.__emit("close-requested", "security"));
 await asking.waitFor();
-check("closing shows the chat and asks about a note", (await asking.textContent()).includes("AI Workspace is closing") && (await page.getByRole("heading", { name: "Chat · security" }).isVisible()));
+check("closing shows the chat and asks about a note", (await asking.textContent()).includes("AI Workspace is closing") && (await page.getByRole("heading", { name: "Chat · Security" }).isVisible()));
 check("nothing is closed yet", !(await quit()));
 
 await page.getByRole("button", { name: "Keep chatting" }).click();
@@ -41,8 +41,8 @@ await page.close();
 const second = await browser.newPage();
 await stubEngine(second);
 await second.goto(URL);
-await second.getByRole("button", { name: "security", exact: true }).click();
-await second.getByRole("button", { name: "Start session in security" }).click();
+await second.getByRole("button", { name: "Security", exact: true }).click();
+await second.getByRole("button", { name: "Start session in Security" }).click();
 await second.getByLabel("Message").fill("Anything?");
 await second.keyboard.press("Enter");
 await second.locator(".line.ai:not(.streaming)").first().waitFor();
@@ -64,8 +64,8 @@ const ask = async (text) => {
   await third.waitForFunction(() => !document.querySelector(".composer button[type=submit]").disabled);
   await third.locator(".composer button[type=submit]").click();
 };
-await third.getByRole("button", { name: "security", exact: true }).click();
-await third.getByRole("button", { name: "Start session in security" }).click();
+await third.getByRole("button", { name: "Security", exact: true }).click();
+await third.getByRole("button", { name: "Start session in Security" }).click();
 await ask("First question");
 await done.first().waitFor();
 await ask("Now answer slowly");

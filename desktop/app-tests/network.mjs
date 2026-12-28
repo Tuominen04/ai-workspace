@@ -5,10 +5,17 @@
 // app's process tree, in a network of its own), and keeps any whose other end is not on this
 // machine, with the check that was running. Sampling can miss a connection that opens and
 // closes between two looks; the report says so.
+//
+// On Windows (spec 012) one PowerShell stays running for the whole run and lists, about once
+// a second, the processes (Get-CimInstance Win32_Process) and the TCP connections
+// (Get-NetTCPConnection) with the process that owns each. Windows does not record the other
+// end of a UDP socket, so there only TCP is watched; there is no container to look into.
 
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
+import { createInterface } from "node:readline";
+import { WINDOWS } from "./platform.mjs";
 
 const EVERY_MS = 500;
 const CONTAINER = "ai-workspace-ollama";
@@ -16,6 +23,7 @@ const CONTAINER = "ai-workspace-ollama";
 const OLLAMA_PORT = "11434";
 
 export function watchConnections() {
+  if (WINDOWS) return watchOnWindows();
   let available = true;
   try {
     execFileSync("sh", ["-c", "command -v ss"], { stdio: "ignore" });
@@ -82,6 +90,124 @@ export function watchConnections() {
   };
 }
 
+/**
+ * The Windows watch: the same interface and report as on Linux. A look counts once the app's
+ * webview (msedgewebview2.exe) runs under tauri-driver, so the time between groups is not
+ * counted.
+ */
+function watchOnWindows() {
+  const script = `
+    while ($true) {
+      $processes = @(Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $($_.Name)" })
+      $tcp = @(Get-NetTCPConnection -ErrorAction SilentlyContinue | ForEach-Object { "$($_.OwningProcess) $($_.RemotePort) $($_.RemoteAddress)" })
+      $line = ConvertTo-Json -Compress -InputObject @{ p = $processes; t = $tcp }
+      try { [Console]::Out.WriteLine($line); [Console]::Out.Flush() } catch { exit }
+      Start-Sleep -Milliseconds ${EVERY_MS}
+    }`;
+  let root = null;
+  let child = null;
+  let looks = 0;
+  let during = "";
+  const outside = new Map();
+  // Host names Windows looked up for the outside addresses (its DNS cache), found while the
+  // entry is still cached: "150.171.27.11" → "www.bing.com".
+  const hosts = new Map();
+  const nameOf = (address) => {
+    if (hosts.has(address)) return;
+    hosts.set(address, "");
+    execFile(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "Get-DnsClientCache | Where-Object Data -eq $env:AIW_ADDRESS | Select-Object -ExpandProperty Entry -Unique"],
+      { encoding: "utf8", timeout: 15_000, windowsHide: true, env: { ...process.env, AIW_ADDRESS: address } },
+      (error, stdout) => {
+        const names = error ? [] : stdout.split(/\r?\n/).map((name) => name.trim()).filter(Boolean);
+        if (names.length > 0) hosts.set(address, names.join(", "));
+      },
+    );
+  };
+
+  function look(line) {
+    if (root === null) return;
+    let sample;
+    try {
+      sample = JSON.parse(line);
+    } catch {
+      return;
+    }
+    const children = new Map();
+    const names = new Map();
+    // "pid parent name" and "pid port address": strings, as Windows PowerShell's JSON can
+    // mangle nested arrays.
+    for (const entry of sample.p ?? []) {
+      const [pid, parent] = String(entry).split(" ", 2).map(Number);
+      const name = String(entry).split(" ").slice(2).join(" ");
+      names.set(pid, name);
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent).push(pid);
+    }
+    const pids = descendants(root, children);
+    if (![...pids].some((pid) => /^msedgewebview2\.exe$/i.test(names.get(pid) ?? ""))) return;
+    looks++;
+    for (const entry of sample.t ?? []) {
+      const [pid, port, address] = String(entry).split(" ");
+      if (!pids.has(Number(pid))) continue;
+      const peer = String(address).includes(":") ? `[${address}]:${port}` : `${address}:${port}`;
+      if (onThisMachine(peer)) continue;
+      const key = `${names.get(Number(pid)) ?? `pid ${pid}`} → ${peer}`;
+      if (!outside.has(key)) {
+        outside.set(key, { address, when: `${new Date().toISOString().slice(11, 19)} UTC${during ? `, during "${during}"` : ""}` });
+        nameOf(address);
+      }
+    }
+  }
+
+  return {
+    follow(pid) {
+      root = pid;
+      if (child !== null) return;
+      child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+        stdio: ["ignore", "pipe", "ignore"],
+        windowsHide: true,
+      });
+      child.on("error", () => {
+        child = null;
+      });
+      createInterface({ input: child.stdout }).on("line", look);
+    },
+    during(name) {
+      during = name;
+    },
+    finish() {
+      if (child !== null) child.kill();
+      child = null;
+      const name = "The app and what it starts connected only to this machine (TCP connections, sampled about once a second)";
+      if (looks === 0) return { name, status: "failed", detail: "the app's processes were never seen running (is PowerShell available?)" };
+      if (outside.size > 0) {
+        const list = [...outside]
+          .map(([key, { address, when }]) => `${key}${hosts.get(address) ? ` (${hosts.get(address)})` : ""} (${when})`)
+          .join("; ");
+        return { name, status: "failed", detail: `connections outside this machine: ${list}` };
+      }
+      return { name, status: "passed" };
+    },
+  };
+}
+
+/** `pid` and every process under it, given each process's children. */
+function descendants(pid, children) {
+  const found = new Set([pid]);
+  const queue = [pid];
+  while (queue.length > 0) {
+    for (const next of children.get(queue.shift()) ?? []) {
+      if (!found.has(next)) {
+        found.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  return found;
+}
+
 /** The other ends of the connections the app's Ollama container opened, when it runs. */
 async function containerPeers() {
   const pid = (await run("podman", ["inspect", "--format", "{{.State.Pid}}", CONTAINER])).trim();
@@ -124,17 +250,7 @@ function processesUnder(pid) {
     if (!children.has(parent)) children.set(parent, []);
     children.get(parent).push(Number(entry));
   }
-  const found = new Set([pid]);
-  const queue = [pid];
-  while (queue.length > 0) {
-    for (const child of children.get(queue.shift()) ?? []) {
-      if (!found.has(child)) {
-        found.add(child);
-        queue.push(child);
-      }
-    }
-  }
-  return found;
+  return descendants(pid, children);
 }
 
 /**

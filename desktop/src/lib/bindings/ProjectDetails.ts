@@ -8,4 +8,8 @@ created_at: string,
 /**
  * The model this project asks for, if it names one.
  */
-model: string | null, knowledge_dir: string, specs_dir: string, resources_dir: string, session_dir: string, };
+model: string | null, knowledge_dir: string, specs_dir: string, resources_dir: string, session_dir: string, 
+/**
+ * Folders or files under Base this project leaves out of its context and search.
+ */
+base_exclude: Array<string>, };

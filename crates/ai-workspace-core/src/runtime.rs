@@ -43,6 +43,32 @@ struct ChatRequest<'a> {
     model: &'a str,
     messages: &'a [ChatMessage],
     stream: bool,
+    #[serde(skip_serializing_if = "ChatOptions::is_empty")]
+    options: ChatOptions,
+}
+
+/// Options sent with a chat request (Ollama's `options`). Empty options are not sent, so the
+/// model's own settings apply.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct ChatOptions {
+    /// The context window to run the model with, in tokens (ADR-0023).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub num_ctx: Option<u32>,
+}
+
+impl ChatOptions {
+    fn is_empty(&self) -> bool {
+        self.num_ctx.is_none()
+    }
+}
+
+/// A whole chat reply, and whether it ended early because the window was full.
+#[derive(Debug, Clone)]
+pub struct ChatReply {
+    pub message: ChatMessage,
+    /// `true` when Ollama stopped the reply because the context window was full
+    /// (`done_reason` `length`), so the text ends mid-answer (ADR-0023).
+    pub cut_off: bool,
 }
 
 /// One line of a streamed chat reply.
@@ -78,6 +104,9 @@ struct ShowResponse {
     parameters: Option<String>,
     #[serde(default)]
     modelfile: Option<String>,
+    /// The model's metadata; `<arch>.context_length` is its largest window.
+    #[serde(default)]
+    model_info: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +127,9 @@ pub struct ModelInfo {
     pub system: Option<String>,
     /// The model's context window in tokens (`num_ctx`), if its Modelfile sets one.
     pub num_ctx: Option<u32>,
+    /// The largest window the model supports, in tokens (`<arch>.context_length` in
+    /// `model_info`), if Ollama reports it.
+    pub max_window: Option<u32>,
 }
 
 impl ModelInfo {
@@ -121,7 +153,20 @@ impl ModelInfo {
                 }
             })
         });
-        Self { system, num_ctx }
+        let max_window = response.model_info.as_ref().and_then(|info| {
+            info.iter().find_map(|(key, value)| {
+                if key.ends_with(".context_length") {
+                    value.as_u64().and_then(|tokens| u32::try_from(tokens).ok())
+                } else {
+                    None
+                }
+            })
+        });
+        Self {
+            system,
+            num_ctx,
+            max_window,
+        }
     }
 }
 
@@ -163,6 +208,10 @@ pub struct RuntimeStatus {
 
 pub struct RuntimeManager {
     ollama: Option<Child>,
+    /// On Windows, the job object holding the Ollama this manager started: closing it stops
+    /// `ollama serve` and every model runner it started (spec 012, FR-007).
+    #[cfg(windows)]
+    ollama_job: Option<windows_job::Job>,
     /// Set when this manager started the Podman container, so it stops it again.
     container_started: bool,
 }
@@ -245,6 +294,8 @@ impl RuntimeManager {
     pub fn new() -> Self {
         Self {
             ollama: None,
+            #[cfg(windows)]
+            ollama_job: None,
             container_started: false,
         }
     }
@@ -258,6 +309,8 @@ impl RuntimeManager {
     ) -> Result<RuntimeStatus> {
         match runtime {
             Runtime::Ollama => self.ensure_ollama(),
+            // Podman needs a virtual machine on Windows; the app does not manage one (ADR-0020).
+            Runtime::Podman if cfg!(windows) => Err(AppError::PodmanNotSupported),
             Runtime::Podman => self.ensure_podman(podman),
         }
     }
@@ -340,6 +393,12 @@ impl RuntimeManager {
             .spawn()
         {
             Ok(child) => {
+                // If the job cannot be made, Ollama still runs and is stopped as on Linux;
+                // only its model runners might outlive it.
+                #[cfg(windows)]
+                {
+                    self.ollama_job = windows_job::Job::holding(&child).ok();
+                }
                 self.ollama = Some(child);
                 Ok(RuntimeStatus {
                     running: wait_for_ollama_ready(OLLAMA_READY_TIMEOUT),
@@ -350,8 +409,12 @@ impl RuntimeManager {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(RuntimeStatus {
                 running: false,
                 started_here: false,
-                detail: "Ollama is not installed; session continues without a local runtime"
-                    .to_string(),
+                detail: if cfg!(windows) {
+                    "Ollama is not installed (get Ollama for Windows from ollama.com); session continues without a local runtime"
+                } else {
+                    "Ollama is not installed; session continues without a local runtime"
+                }
+                .to_string(),
             }),
             Err(error) => Err(error.into()),
         }
@@ -379,72 +442,139 @@ impl RuntimeManager {
         messages: &[ChatMessage],
         on_piece: &mut dyn FnMut(&str),
     ) -> Result<ChatMessage> {
-        let failed = |reason: String| AppError::RuntimeRequestFailed(reason);
-        let request_body = ChatRequest {
-            model,
-            messages,
-            stream: true,
-        };
-        let body_bytes = serde_json::to_vec(&request_body).map_err(|e| failed(e.to_string()))?;
+        self.stream_chat(base_url, model, messages, ChatOptions::default(), on_piece)
+            .map(|reply| reply.message)
+    }
 
-        let agent = ureq::AgentBuilder::new()
-            .timeout_connect(CONNECT_TIMEOUT)
-            .timeout_read(PIECE_TIMEOUT)
-            .build();
-        let response = agent
-            .post(&format!("{base_url}/api/chat"))
-            .set("Content-Type", "application/json")
-            .send_bytes(&body_bytes)
-            .map_err(|e| request_failed(model, e))?;
+    /// Like [`Self::stream_chat_message`], sending `options` with the request and returning
+    /// whether the reply was cut off because the window was full.
+    pub fn stream_chat(
+        &self,
+        base_url: &str,
+        model: &str,
+        messages: &[ChatMessage],
+        options: ChatOptions,
+        on_piece: &mut dyn FnMut(&str),
+    ) -> Result<ChatReply> {
+        stream_chat_with_wait(base_url, model, messages, options, PIECE_TIMEOUT, on_piece)
+    }
+}
 
-        let mut content = String::new();
-        let mut role = "assistant".to_string();
-        for line in BufReader::new(response.into_reader()).lines() {
-            let line = line.map_err(|e| failed(e.to_string()))?;
-            if line.trim().is_empty() {
-                continue;
+/// [`RuntimeManager::stream_chat`] with the wait for each next piece given, so the tests can
+/// show a long answer and a stalled one without waiting minutes.
+fn stream_chat_with_wait(
+    base_url: &str,
+    model: &str,
+    messages: &[ChatMessage],
+    options: ChatOptions,
+    piece_timeout: Duration,
+    on_piece: &mut dyn FnMut(&str),
+) -> Result<ChatReply> {
+    let failed = |reason: String| AppError::RuntimeRequestFailed(reason);
+    let request_body = ChatRequest {
+        model,
+        messages,
+        stream: true,
+        options,
+    };
+    let body_bytes = serde_json::to_vec(&request_body).map_err(|e| failed(e.to_string()))?;
+
+    // `timeout_per_read` restarts with each read from the connection, so a silent Ollama
+    // is given up on while a long answer streams as long as it needs; nothing limits the
+    // whole answer (ADR-0013).
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(CONNECT_TIMEOUT))
+        .timeout_per_read(Some(piece_timeout))
+        .http_status_as_error(false)
+        .build()
+        .into();
+    let response = agent
+        .post(&format!("{base_url}/api/chat"))
+        .header("Content-Type", "application/json")
+        .send(&body_bytes[..])
+        .map_err(request_failed)
+        .and_then(|response| checked_status(model, response))?;
+
+    let stalled = || {
+        failed(format!(
+            "Ollama sent nothing for {} seconds, so the request was stopped",
+            piece_timeout.as_secs()
+        ))
+    };
+
+    let mut content = String::new();
+    let mut role = "assistant".to_string();
+    for line in BufReader::new(response.into_body().into_reader()).lines() {
+        let line = line.map_err(|e| {
+            if timed_out(&e) {
+                stalled()
+            } else {
+                failed(e.to_string())
             }
-            let chunk: ChatChunk =
-                serde_json::from_str(&line).map_err(|e| failed(e.to_string()))?;
-            if let Some(error) = chunk.error {
-                return Err(failed(error));
-            }
-            if let Some(message) = chunk.message {
-                role = message.role;
-                if !message.content.is_empty() {
-                    on_piece(&message.content);
-                    content.push_str(&message.content);
-                }
-            }
-            if chunk.done {
-                // An empty answer is a failure, not a reply: shown as one, the chat would just
-                // seem to stop (it happened when a long chat filled the model's window).
-                if content.trim().is_empty() {
-                    return Err(failed(match chunk.done_reason.as_deref() {
-                        Some("length") => {
-                            "the model's context window was full, so it had no room to answer"
-                                .to_string()
-                        }
-                        _ => "the model returned an empty reply".to_string(),
-                    }));
-                }
-                return Ok(ChatMessage { role, content });
+        })?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let chunk: ChatChunk = serde_json::from_str(&line).map_err(|e| failed(e.to_string()))?;
+        if let Some(error) = chunk.error {
+            return Err(failed(error));
+        }
+        if let Some(message) = chunk.message {
+            role = message.role;
+            if !message.content.is_empty() {
+                on_piece(&message.content);
+                content.push_str(&message.content);
             }
         }
-        Err(failed(
-            "the runtime stopped before the reply was complete".to_string(),
-        ))
+        if chunk.done {
+            // An empty answer is a failure, not a reply: shown as one, the chat would just
+            // seem to stop (it happened when a long chat filled the model's window).
+            if content.trim().is_empty() {
+                return Err(failed(match chunk.done_reason.as_deref() {
+                    Some("length") => {
+                        "the model's context window was full, so it had no room to answer"
+                            .to_string()
+                    }
+                    _ => "the model returned an empty reply".to_string(),
+                }));
+            }
+            return Ok(ChatReply {
+                message: ChatMessage { role, content },
+                cut_off: chunk.done_reason.as_deref() == Some("length"),
+            });
+        }
     }
+    Err(failed(
+        "the runtime stopped before the reply was complete".to_string(),
+    ))
+}
+
+/// Whether a read from the connection ended because nothing arrived in time. Depending on
+/// the system, the socket reports this as `TimedOut` or `WouldBlock`, and ureq may wrap its
+/// own timeout error in the I/O error.
+fn timed_out(error: &std::io::Error) -> bool {
+    matches!(
+        error.kind(),
+        std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+    ) || error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<ureq::Error>())
+        .is_some_and(|inner| matches!(inner, ureq::Error::Timeout(_)))
 }
 
 impl RuntimeManager {
     /// The models Ollama has installed (`GET /api/tags`), sorted by name.
     pub fn installed_models(&self, base_url: &str) -> Result<Vec<String>> {
-        let text = ureq::get(&format!("{base_url}/api/tags"))
-            .timeout(SHOW_REQUEST_TIMEOUT)
+        let response = ureq::get(&format!("{base_url}/api/tags"))
+            .config()
+            .timeout_global(Some(SHOW_REQUEST_TIMEOUT))
+            .http_status_as_error(false)
+            .build()
             .call()
-            .map_err(runtime_error)?
-            .into_string()
+            .map_err(runtime_error)?;
+        let text = ok_status(response)?
+            .into_body()
+            .read_to_string()
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
         let parsed: TagsResponse = serde_json::from_str(&text)
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
@@ -457,12 +587,17 @@ impl RuntimeManager {
     pub fn show_model(&self, base_url: &str, model: &str) -> Result<ModelInfo> {
         let body = serde_json::to_vec(&ShowRequest { model })
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
-        let text = ureq::post(&format!("{base_url}/api/show"))
-            .set("Content-Type", "application/json")
-            .timeout(SHOW_REQUEST_TIMEOUT)
-            .send_bytes(&body)
-            .map_err(|error| request_failed(model, error))?
-            .into_string()
+        let response = ureq::post(&format!("{base_url}/api/show"))
+            .header("Content-Type", "application/json")
+            .config()
+            .timeout_global(Some(SHOW_REQUEST_TIMEOUT))
+            .http_status_as_error(false)
+            .build()
+            .send(&body[..])
+            .map_err(request_failed)?;
+        let text = checked_status(model, response)?
+            .into_body()
+            .read_to_string()
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
         let parsed: ShowResponse = serde_json::from_str(&text)
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
@@ -472,6 +607,9 @@ impl RuntimeManager {
 
 impl Drop for RuntimeManager {
     fn drop(&mut self) {
+        // The job first: it stops Ollama's model runners along with `ollama serve`.
+        #[cfg(windows)]
+        drop(self.ollama_job.take());
         if let Some(mut child) = self.ollama.take() {
             let _ = child.kill();
             let _ = child.wait();
@@ -485,49 +623,68 @@ impl Drop for RuntimeManager {
     }
 }
 
-/// A failed request to Ollama: a 404 means it does not have the model, said plainly with the
-/// command that downloads it (a session using Podman puts in the `podman exec` form).
-fn request_failed(model: &str, error: ureq::Error) -> AppError {
+/// A request to Ollama that got no answer: one it refused to connect means Ollama is not
+/// running (any more).
+fn request_failed(error: ureq::Error) -> AppError {
     match error {
-        ureq::Error::Transport(transport)
-            if transport.kind() == ureq::ErrorKind::ConnectionFailed =>
-        {
+        ureq::Error::ConnectionFailed => AppError::RuntimeNotAnswering,
+        ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => {
             AppError::RuntimeNotAnswering
         }
-        ureq::Error::Status(404, _) => AppError::ModelNotInstalled {
-            model: model.to_string(),
-            pull_command: format!("ollama pull {model}"),
-        },
         other => runtime_error(other),
     }
+}
+
+type Response = ureq::http::Response<ureq::Body>;
+
+/// An answer with an error status as a failure: a 404 means Ollama does not have the model,
+/// said plainly with the command that downloads it (a session using Podman puts in the
+/// `podman exec` form).
+fn checked_status(model: &str, response: Response) -> Result<Response> {
+    if response.status().as_u16() == 404 {
+        return Err(AppError::ModelNotInstalled {
+            model: model.to_string(),
+            pull_command: format!("ollama pull {model}"),
+        });
+    }
+    ok_status(response)
 }
 
 /// Longest error body read from Ollama; its messages are a sentence or two.
 const ERROR_BODY_LIMIT: u64 = 4096;
 
-/// Any other failed request. When Ollama answers with an error status it says why in the body
+/// An answer with an error status as a failure. Ollama says why in the body
 /// (`{"error": "..."}`), for example that it could not start the model; that reason is kept,
 /// since the status code alone ("status code 500") tells the person nothing they can act on.
-fn runtime_error(error: ureq::Error) -> AppError {
-    match error {
-        ureq::Error::Status(code, response) => {
-            let url = response.get_url().to_string();
-            let mut body = String::new();
-            let _ = response
-                .into_reader()
-                .take(ERROR_BODY_LIMIT)
-                .read_to_string(&mut body);
-            let reason = serde_json::from_str::<ErrorBody>(&body)
-                .ok()
-                .map(|parsed| parsed.error.trim().to_string())
-                .filter(|reason| !reason.is_empty());
-            AppError::RuntimeRequestFailed(match reason {
-                Some(reason) => format!("Ollama answered with error {code}: {reason}"),
-                None => format!("{url}: status code {code}"),
-            })
-        }
-        other => AppError::RuntimeRequestFailed(other.to_string()),
+fn ok_status(response: Response) -> Result<Response> {
+    let code = response.status().as_u16();
+    if code < 400 {
+        return Ok(response);
     }
+    let url = response
+        .extensions()
+        .get::<ureq::http::Uri>()
+        .map(ToString::to_string);
+    let mut body = String::new();
+    let _ = response
+        .into_body()
+        .into_reader()
+        .take(ERROR_BODY_LIMIT)
+        .read_to_string(&mut body);
+    let reason = serde_json::from_str::<ErrorBody>(&body)
+        .ok()
+        .map(|parsed| parsed.error.trim().to_string())
+        .filter(|reason| !reason.is_empty());
+    Err(AppError::RuntimeRequestFailed(match (reason, url) {
+        (Some(reason), _) => format!("Ollama answered with error {code}: {reason}"),
+        (None, Some(url)) => format!("{url}: status code {code}"),
+        (None, None) => format!("status code {code}"),
+    }))
+}
+
+/// Any other failed request.
+fn runtime_error(error: ureq::Error) -> AppError {
+    AppError::RuntimeRequestFailed(error.to_string())
 }
 
 /// A command for a program the app starts (Ollama, Podman) that passes on only its standard
@@ -538,6 +695,15 @@ fn runtime_error(error: ureq::Error) -> AppError {
 pub fn child_command(program: &str) -> Command {
     #[allow(unused_mut)]
     let mut command = Command::new(program);
+    // On Windows, a console program started from the desktop app would open a console window
+    // of its own; CREATE_NO_WINDOW keeps it hidden (spec 012, FR-007). Windows passes a child
+    // only the handles marked inheritable, which std limits to the standard streams (FR-009).
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -639,7 +805,9 @@ fn is_ollama_running() -> bool {
 /// Whether an Ollama at `base_url` answers an HTTP request, the only proof it is ready.
 pub fn ollama_answers_at(base_url: &str) -> bool {
     ureq::get(&format!("{base_url}/api/version"))
-        .timeout(Duration::from_secs(1))
+        .config()
+        .timeout_global(Some(Duration::from_secs(1)))
+        .build()
         .call()
         .is_ok()
 }
@@ -655,5 +823,154 @@ fn wait_for_ollama_ready(timeout: Duration) -> bool {
             return false;
         }
         thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// A Windows job object that ends every process in it when it is closed (spec 012, FR-007).
+#[cfg(windows)]
+pub mod windows_job {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use std::process::Child;
+    use windows_sys::Win32::Foundation::HANDLE;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    /// A job object that ends every process in it when dropped: with KILL_ON_JOB_CLOSE,
+    /// closing the last handle to the job ends them. An `OwnedHandle`, so the job (and the
+    /// `RuntimeManager` and `Session` holding it) can move between threads, as the desktop's
+    /// commands need, and the handle is closed exactly once.
+    pub struct Job(OwnedHandle);
+
+    impl Job {
+        /// A new job holding `child`; processes `child` starts later join it too.
+        pub fn holding(child: &Child) -> std::io::Result<Self> {
+            // SAFETY: plain Win32 calls on a handle this function owns from the moment it is
+            // created (closed by `OwnedHandle`, also on the error paths below) and on the
+            // child's own process handle.
+            unsafe {
+                let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if handle.is_null() {
+                    return Err(std::io::Error::last_os_error());
+                }
+                let job = Job(OwnedHandle::from_raw_handle(handle));
+                let raw = job.0.as_raw_handle() as HANDLE;
+                let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                if SetInformationJobObject(
+                    raw,
+                    JobObjectExtendedLimitInformation,
+                    (&raw const limits).cast(),
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                ) == 0
+                {
+                    return Err(std::io::Error::last_os_error());
+                }
+                if AssignProcessToJobObject(raw, child.as_raw_handle() as HANDLE) == 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(job)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::net::TcpListener;
+
+    /// A server that answers one chat with `pieces`, waiting `gap` before each, then keeps the
+    /// connection open (silent) for `linger` before closing it.
+    fn slow_server(pieces: &'static [&'static str], gap: Duration, linger: Duration) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        thread::spawn(move || {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            let mut request = Vec::new();
+            let mut buffer = [0u8; 4096];
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                match stream.read(&mut buffer) {
+                    Ok(0) | Err(_) => return,
+                    Ok(read) => request.extend_from_slice(&buffer[..read]),
+                }
+            }
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nConnection: close\r\n\r\n",
+            );
+            for piece in pieces {
+                thread::sleep(gap);
+                let _ = stream.write_all(format!("{piece}\n").as_bytes());
+                let _ = stream.flush();
+            }
+            thread::sleep(linger);
+        });
+        format!("http://{addr}")
+    }
+
+    fn user() -> [ChatMessage; 1] {
+        [ChatMessage::user("hi".to_string())]
+    }
+
+    #[test]
+    fn a_long_answer_streams_past_the_wait_for_a_piece() {
+        // Five pieces 300 ms apart: 1.5 s in all, three times the 500 ms wait for one piece.
+        let base_url = slow_server(
+            &[
+                r#"{"message":{"role":"assistant","content":"One "},"done":false}"#,
+                r#"{"message":{"role":"assistant","content":"two "},"done":false}"#,
+                r#"{"message":{"role":"assistant","content":"three "},"done":false}"#,
+                r#"{"message":{"role":"assistant","content":"four"},"done":false}"#,
+                r#"{"message":{"role":"assistant","content":""},"done":true}"#,
+            ],
+            Duration::from_millis(300),
+            Duration::ZERO,
+        );
+        let reply = stream_chat_with_wait(
+            &base_url,
+            "sec",
+            &user(),
+            ChatOptions::default(),
+            Duration::from_millis(500),
+            &mut |_| {},
+        )
+        .expect("a long answer should not time out");
+        assert_eq!(reply.message.content, "One two three four");
+    }
+
+    #[test]
+    fn a_stalled_answer_is_given_up_on() {
+        // One piece, then silence far longer than the wait for the next one.
+        let base_url = slow_server(
+            &[r#"{"message":{"role":"assistant","content":"Half"},"done":false}"#],
+            Duration::ZERO,
+            Duration::from_secs(10),
+        );
+        let started = Instant::now();
+        let mut pieces = Vec::new();
+        let result = stream_chat_with_wait(
+            &base_url,
+            "sec",
+            &user(),
+            ChatOptions::default(),
+            Duration::from_secs(1),
+            &mut |piece| pieces.push(piece.to_string()),
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "waited for the whole silence"
+        );
+        assert_eq!(pieces, ["Half"]);
+        match result {
+            Err(AppError::RuntimeRequestFailed(reason)) => {
+                assert!(reason.contains("sent nothing for 1 seconds"), "{reason}")
+            }
+            other => panic!("expected a failure, got {other:?}"),
+        }
     }
 }

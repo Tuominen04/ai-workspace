@@ -13,9 +13,9 @@ use crate::workspace::{
     CreatedProject, Deleted, PermissionGrantResult, PermissionRevokeResult, PermissionViewOptions,
     PermissionViewSnapshot, Project, ProjectMetadata, ValidationResult, archive_project,
     clone_project, create_project, delete_project, discover_archived_projects, discover_projects,
-    grant_temporary_permission, inspect_project, now_unix, rename_project, restore_project,
-    revoke_temporary_permission, save_session_note, set_project_model, validate_workspace,
-    view_permissions,
+    grant_temporary_permission, inspect_project, now_unix, project_display_name, rename_project,
+    restore_project, revoke_temporary_permission, save_session_note, set_base_exclusions,
+    set_project_description, set_project_model, validate_workspace, view_permissions,
 };
 use std::path::PathBuf;
 
@@ -51,14 +51,14 @@ pub struct SetRootReport {
 
 impl Engine {
     /// Resolves the workspace folder: `AI_WORKSPACE_HOME`, else the per-user
-    /// settings file, else `~/AI` (ADR-0007). Touches nothing on disk.
+    /// settings file, else `~/AI-Workspace` (ADR-0007). Touches nothing on disk.
     pub fn open() -> Result<Self> {
         let (paths, source) = WorkspacePaths::detect_with_source()?;
         Ok(Self::at(paths, source))
     }
 
     /// Like [`Engine::open`], but ignores `AI_WORKSPACE_HOME`: the saved
-    /// folder, else `~/AI`. The variable's priority is the rule (ADR-0007);
+    /// folder, else `~/AI-Workspace`. The variable's priority is the rule (ADR-0007);
     /// this is for a front end the person has explicitly asked to use the
     /// saved folder anyway (ADR-0011).
     pub fn open_saved() -> Result<Self> {
@@ -141,6 +141,46 @@ impl Engine {
         self.enforce_validation_gate(GatedOperation::ProjectSetModel)?;
         let config = load_workspace_config(&self.paths)?;
         set_project_model(&self.paths, &config, name, model)
+    }
+
+    /// Sets project `name`'s description in its `project.toml`. Gated like the model.
+    pub fn set_project_description(
+        &self,
+        name: &str,
+        description: &str,
+    ) -> Result<(Project, ProjectMetadata)> {
+        self.require_workspace()?;
+        self.paths.ensure_layout()?;
+        self.enforce_validation_gate(GatedOperation::ProjectSetDescription)?;
+        let config = load_workspace_config(&self.paths)?;
+        set_project_description(&self.paths, &config, name, description)
+    }
+
+    /// The name `project` is shown by, or `None` when its `project.toml` cannot be read (a front
+    /// end then shows the folder name). Works for archived projects too.
+    pub fn display_name(&self, project: &Project) -> Option<String> {
+        project_display_name(&self.paths, project)
+    }
+
+    /// The Markdown files in `Base/` a context may read, relative to it with `/` between
+    /// parts: what a project can leave out, file by file or by folder (ADR-0023).
+    pub fn base_files(&self) -> Result<Vec<String>> {
+        self.require_workspace()?;
+        crate::context::base_markdown_files(&self.paths)
+    }
+
+    /// Sets which folders or files under `Base/` project `name` leaves out of its context and
+    /// search (ADR-0023); an empty list leaves nothing out. Gated like the model.
+    pub fn set_base_exclusions(
+        &self,
+        name: &str,
+        entries: &[String],
+    ) -> Result<(Project, ProjectMetadata)> {
+        self.require_workspace()?;
+        self.paths.ensure_layout()?;
+        self.enforce_validation_gate(GatedOperation::ProjectSetBaseExclude)?;
+        let config = load_workspace_config(&self.paths)?;
+        set_base_exclusions(&self.paths, &config, name, entries)
     }
 
     /// The archived projects, in `Projects/Archive/` (ADR-0015).

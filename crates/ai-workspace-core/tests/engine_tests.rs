@@ -151,3 +151,144 @@ fn reading_a_folder_without_a_workspace_creates_nothing() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_project_can_leave_base_folders_out_of_its_context_and_search() {
+    use ai_workspace_core::context::build_context_snapshot;
+
+    let engine = test_engine("base-exclude");
+    engine.init().expect("init should succeed");
+    let fedora = engine.paths().base.join("Fedora");
+    std::fs::create_dir_all(&fedora).expect("Base/Fedora");
+    std::fs::write(
+        fedora.join("dnf.md"),
+        "# dnf\nFirewall packages for Fedora.\n",
+    )
+    .expect("note");
+    let common = engine.paths().base.join("Common");
+    std::fs::create_dir_all(&common).expect("Base/Common");
+    std::fs::write(common.join("fw.md"), "# Firewall basics\n").expect("note");
+
+    let router = engine
+        .create_project("Router", None)
+        .expect("project")
+        .project;
+    let other = engine
+        .create_project("Other", None)
+        .expect("project")
+        .project;
+    let files = engine.base_files().expect("files");
+    assert!(files.contains(&"Fedora/dnf.md".to_string()), "{files:?}");
+    assert!(files.contains(&"Common/fw.md".to_string()), "{files:?}");
+
+    let (_, metadata) = engine
+        .set_base_exclusions("router", &["Fedora/".to_string(), "Fedora".to_string()])
+        .expect("exclusions should be saved");
+    assert_eq!(
+        metadata.base_exclude,
+        ["Fedora"],
+        "stored once, without a trailing /"
+    );
+    let (_, reread) = engine.project_details("router").expect("details");
+    assert_eq!(reread.base_exclude, ["Fedora"]);
+
+    let found = |project: &str| {
+        engine
+            .search("firewall", Some(project), 20)
+            .expect("search")
+            .results
+            .iter()
+            .any(|result| result.path.ends_with("dnf.md"))
+    };
+    assert!(!found("router"), "the excluded folder is not searched");
+    assert!(found("other"), "other projects still see it");
+
+    let context =
+        build_context_snapshot(engine.paths(), Some(&router), Some("firewall")).expect("context");
+    assert!(!context.base_files.iter().any(|p| p.ends_with("dnf.md")));
+    assert!(context.base_files.iter().any(|p| p.ends_with("fw.md")));
+    let context =
+        build_context_snapshot(engine.paths(), Some(&other), Some("firewall")).expect("context");
+    assert!(context.base_files.iter().any(|p| p.ends_with("dnf.md")));
+
+    engine
+        .set_base_exclusions("router", &["Common/fw.md".to_string()])
+        .expect("a single file can be left out");
+    assert!(found("router"), "the rest of Base is read again");
+    let context =
+        build_context_snapshot(engine.paths(), Some(&router), Some("firewall")).expect("context");
+    assert!(!context.base_files.iter().any(|p| p.ends_with("fw.md")));
+
+    engine
+        .set_base_exclusions("router", &[])
+        .expect("clearing should work");
+    assert!(found("router"), "an empty list leaves nothing out");
+}
+
+#[test]
+fn base_exclusions_must_stay_inside_base() {
+    let engine = test_engine("base-exclude-bad");
+    engine.init().expect("init should succeed");
+    engine.create_project("Router", None).expect("project");
+    for bad in ["../Projects", "/etc", "", "C:\\Users", "Fedora/../.."] {
+        let result = engine.set_base_exclusions("router", &[bad.to_string()]);
+        assert!(result.is_err(), "'{bad}' should be refused");
+    }
+    let (_, metadata) = engine.project_details("router").expect("details");
+    assert!(metadata.base_exclude.is_empty(), "nothing was saved");
+}
+
+#[test]
+fn a_projects_description_can_be_changed_and_its_display_name_read() {
+    let engine = test_engine("description");
+    engine.init().expect("init should succeed");
+    let created = engine
+        .create_project("LineageOS Motorola G30", Some("Phone notes"))
+        .expect("project");
+    let readme = created.project.path.join("README.md");
+    let readme_before = std::fs::read_to_string(&readme).expect("README");
+
+    let (_, metadata) = engine
+        .set_project_description(
+            "lineageos-motorola-g30",
+            "  Flashing and\r\nrecovery notes  ",
+        )
+        .expect("description should be saved");
+    assert_eq!(metadata.description, "Flashing and\nrecovery notes");
+    let (_, reread) = engine
+        .project_details("lineageos-motorola-g30")
+        .expect("details");
+    assert_eq!(reread.description, "Flashing and\nrecovery notes");
+    assert_eq!(
+        std::fs::read_to_string(&readme).expect("README"),
+        readme_before,
+        "README.md is the person's file and is not rewritten"
+    );
+
+    assert_eq!(
+        engine.display_name(&created.project).as_deref(),
+        Some("LineageOS Motorola G30")
+    );
+
+    let too_long = "x".repeat(2001);
+    assert!(
+        engine
+            .set_project_description("lineageos-motorola-g30", &too_long)
+            .is_err()
+    );
+    assert!(
+        engine
+            .set_project_description("lineageos-motorola-g30", "bell\u{7}")
+            .is_err(),
+        "control characters are refused"
+    );
+}
+
+#[test]
+fn a_project_with_an_unreadable_file_has_no_display_name() {
+    let engine = test_engine("display-name-broken");
+    engine.init().expect("init should succeed");
+    let created = engine.create_project("Router", None).expect("project");
+    std::fs::write(created.project.path.join("project.toml"), "not = [toml").expect("break it");
+    assert_eq!(engine.display_name(&created.project), None);
+}

@@ -12,6 +12,10 @@ Permission scope is explicit and session-bound.
 
 Temporary permissions are removed when the session ends.
 
+In the desktop app the project's **Permissions** tab does the same as the commands below:
+**Grant** and **Revoke**, with the status, a filter and pages. Both front ends run the
+validation gate first and refuse while blocking issues exist.
+
 ## Commands
 
 Grant access:

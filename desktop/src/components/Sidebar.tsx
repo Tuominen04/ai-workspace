@@ -1,10 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 
-import { engine, type ProjectDetails, type ProjectMoved, type WorkspaceStatus } from "../lib/engine";
+import {
+  engine,
+  type ProjectDetails,
+  type ProjectMoved,
+  type ProjectRenamed,
+  type ProjectSummary,
+  type WorkspaceStatus,
+} from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
 import { applyTheme, isTheme, savedTheme, THEMES, themeLabel, type Theme } from "../lib/theme";
 import type { Loaded } from "../lib/useLoad";
+import { renameHint } from "../lib/words";
 import { Failure } from "./Failure";
+import { TextEditor } from "./InlineText";
 
 type Props = {
   status: Loaded<WorkspaceStatus>;
@@ -26,8 +35,8 @@ type Props = {
   onCloned: (clone: ProjectDetails) => void;
   /** Asks to delete a project (or an archived one); the confirmation is the app's. */
   onDelete: (name: string, archived: boolean) => void;
-  /** Asks to rename a project; the dialog is the app's. */
-  onRename: (name: string) => void;
+  /** A project was renamed in place. */
+  onRenamed: (renamed: ProjectRenamed) => void;
 };
 
 /** A right-click menu open on one project, at the pointer. */
@@ -51,9 +60,11 @@ export function Sidebar({
   onRestored,
   onCloned,
   onDelete,
-  onRename,
+  onRenamed,
 }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
+  // The project whose name is a text box right now (spec 014).
+  const [editing, setEditing] = useState<string | null>(null);
   const [failure, setFailure] = useState<FailureInfo | null>(null);
   const dismissFailure = useCallback(() => setFailure(null), []);
 
@@ -62,7 +73,9 @@ export function Sidebar({
     setFailure(null);
     // From the keyboard (context-menu key, Shift+F10) there is no pointer: use the item.
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const fromPointer = event.clientX !== 0 || event.clientY !== 0;
+    // The ⋯ button opens the menu under itself, as from the keyboard.
+    const fromButton = (event.currentTarget as HTMLElement).classList.contains("item-more");
+    const fromPointer = !fromButton && (event.clientX !== 0 || event.clientY !== 0);
     setMenu({
       x: fromPointer ? event.clientX : box.left + 16,
       y: fromPointer ? event.clientY : box.bottom,
@@ -105,19 +118,29 @@ export function Sidebar({
               Whole workspace
             </button>
             <div className="label projects-label">Projects</div>
-            {status.value.projects.map((project) => (
-              <button
-                type="button"
-                key={project.name}
-                className={selected === project.name ? "item active" : "item"}
-                onClick={() => onSelect(project.name)}
-                onContextMenu={(event) => openMenu(event, project.name, false)}
-                title={project.path}
-              >
-                {project.name}
-                {project.name === sessionProject && <span className="dot" aria-label="session open" />}
-              </button>
-            ))}
+            {status.value.projects.map((project) =>
+              editing === project.name ? (
+                <div key={project.name} className="item-row editing">
+                  <TextEditor
+                    value={project.display_name}
+                    label="Project name"
+                    hint={(draft) => renameHint(project.name, draft)}
+                    onSave={async (next) => onRenamed(await engine.project.rename(project.name, next))}
+                    onDone={() => setEditing(null)}
+                  />
+                </div>
+              ) : (
+                <ProjectItem
+                  key={project.name}
+                  project={project}
+                  active={selected === project.name}
+                  session={project.name === sessionProject}
+                  onSelect={() => onSelect(project.name)}
+                  onRename={() => setEditing(project.name)}
+                  onMenu={(event) => openMenu(event, project.name, false)}
+                />
+              ),
+            )}
             {status.value.projects.length === 0 && (
               <p className="muted small">
                 {status.value.initialized ? "No projects yet." : "No workspace in this folder yet."}
@@ -134,16 +157,14 @@ export function Sidebar({
           </button>
           <div className="label projects-label">Archived</div>
           {status.value.archived.map((project) => (
-            <button
-              type="button"
+            <ProjectItem
               key={project.name}
-              className={selectedArchived === project.name ? "item active" : "item"}
-              onClick={() => onSelectArchived(project.name)}
-              onContextMenu={(event) => openMenu(event, project.name, true)}
-              title={project.path}
-            >
-              {project.name}
-            </button>
+              project={project}
+              active={selectedArchived === project.name}
+              session={false}
+              onSelect={() => onSelectArchived(project.name)}
+              onMenu={(event) => openMenu(event, project.name, true)}
+            />
           ))}
           {status.value.archived.length === 0 && <p className="muted small">No archived projects.</p>}
         </nav>
@@ -162,7 +183,7 @@ export function Sidebar({
           }}
           onRename={() => {
             setMenu(null);
-            onRename(menu.name);
+            setEditing(menu.name);
           }}
           onRestore={() => void run(() => engine.project.restore(menu.name), onRestored)}
         />
@@ -236,7 +257,7 @@ function ProjectMenu({
       ) : (
         <>
           <button type="button" role="menuitem" ref={first} onClick={onRename}>
-            Rename…
+            Rename
           </button>
           <button type="button" role="menuitem" onClick={onClone}>
             Clone
@@ -247,7 +268,7 @@ function ProjectMenu({
         </>
       )}
       <button type="button" role="menuitem" className="danger-item" onClick={onDelete}>
-        Delete…
+        Delete
       </button>
     </div>
   );
@@ -339,5 +360,50 @@ function NewProject({ onCreated }: { onCreated: (project: string) => void }) {
       </div>
       {failure && <Failure message={failure.message} kind={failure.kind} onDismiss={dismissFailure} />}
     </form>
+  );
+}
+
+/**
+ * One project in the list: its display name, selecting it on click; double-click renames it in
+ * place (archived projects are not renamed); the ⋯ button, shown on hover or focus, opens the
+ * same menu as a right-click (spec 014).
+ */
+function ProjectItem({
+  project,
+  active,
+  session,
+  onSelect,
+  onRename,
+  onMenu,
+}: {
+  project: ProjectSummary;
+  active: boolean;
+  session: boolean;
+  onSelect: () => void;
+  onRename?: () => void;
+  onMenu: (event: MouseEvent) => void;
+}) {
+  return (
+    <div className={active ? "item-row active" : "item-row"} onContextMenu={onMenu}>
+      <button
+        type="button"
+        className={active ? "item active" : "item"}
+        onClick={onSelect}
+        onDoubleClick={onRename}
+        title={`${project.display_name} (${project.path})`}
+      >
+        {project.display_name}
+        {session && <span className="dot" aria-label="session open" />}
+      </button>
+      <button
+        type="button"
+        className="item-more"
+        aria-label={`More for ${project.display_name}`}
+        title="More"
+        onClick={onMenu}
+      >
+        ⋯
+      </button>
+    </div>
   );
 }

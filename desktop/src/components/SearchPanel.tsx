@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { engine, messageOf, type SearchResults } from "../lib/engine";
+import { useShownName } from "../lib/projectNames";
 import { counted, fileName } from "../lib/words";
 import { Failure } from "./Failure";
 
@@ -12,6 +13,7 @@ type State =
 
 /** Ranked search over what may be read: Base, and the selected project's Knowledge and Session. */
 export function SearchPanel({ project }: { project: string | null }) {
+  const shown = useShownName();
   const [query, setQuery] = useState("");
   const [state, setState] = useState<State>({ state: "idle" });
 
@@ -38,7 +40,7 @@ export function SearchPanel({ project }: { project: string | null }) {
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={project ? `Search Base and ${project}` : "Search Base knowledge"}
+          placeholder={project ? `Search Base and ${shown(project)}` : "Search Base knowledge"}
           aria-label="Search terms"
         />
         <button type="submit" disabled={query.trim() === "" || state.state === "searching"}>
@@ -47,7 +49,7 @@ export function SearchPanel({ project }: { project: string | null }) {
       </form>
       <p className="muted small">
         {project
-          ? `Looking in Base knowledge and project ${project} (its Knowledge and Session folders).`
+          ? `Looking in Base knowledge and project ${shown(project)} (its Knowledge and Session folders).`
           : "Looking in Base knowledge only. Choose a project to include its files."}
       </p>
 

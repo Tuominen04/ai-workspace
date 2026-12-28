@@ -2,7 +2,8 @@ use crate::error::Result;
 use crate::paths::WorkspacePaths;
 use crate::search::{self, SourceKind};
 use crate::workspace::{
-    Project, active_temporary_paths, collect_markdown_files, looks_like_secret, scan_markdown_files,
+    Project, active_temporary_paths, collect_markdown_files, looks_like_secret,
+    project_base_exclusions, scan_markdown_files,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,7 +59,7 @@ impl std::fmt::Display for ContextBudget {
         match self.window_tokens {
             Some(tokens) => write!(
                 f,
-                "{} bytes of workspace text, from the model's {tokens}-token window",
+                "{} bytes of workspace text, from the chat's {tokens}-token window",
                 self.max_bytes
             ),
             None => write!(
@@ -155,7 +156,7 @@ pub fn build_context_snapshot_within(
         .map(|(kind, path)| (kind.as_str().to_string(), path))
         .collect();
 
-    let ordered_sources: Vec<(String, PathBuf)> = match query {
+    let mut ordered_sources: Vec<(String, PathBuf)> = match query {
         Some(text) => {
             let candidates: Vec<search::SearchCandidate> = all_sources
                 .iter()
@@ -172,21 +173,13 @@ pub fn build_context_snapshot_within(
         }
         None => {
             let mut sources = all_sources;
-            sources.sort_by(|left, right| {
-                let rank = |kind: &str| match kind {
-                    "project" => 0,
-                    "base" => 1,
-                    "session" => 2,
-                    "granted" => 3,
-                    _ => 4,
-                };
-                rank(left.0.as_str())
-                    .cmp(&rank(right.0.as_str()))
-                    .then_with(|| left.1.cmp(&right.1))
-            });
+            sources.sort_by(|left, right| left.1.cmp(&right.1));
             sources
         }
     };
+    // The project first (ADR-0023): a stable sort by tier keeps the relevance (or path) order
+    // within each tier.
+    ordered_sources.sort_by_key(|(kind, path)| source_tier(kind, path, project));
 
     let mut selected_sources = Vec::new();
     let mut assembled_content = String::new();
@@ -268,6 +261,36 @@ pub fn build_context_snapshot_within(
     })
 }
 
+/// The folder of a project's own knowledge, taken first with its README (ADR-0023).
+const KNOWLEDGE_DIR: &str = "Knowledge";
+
+/// Where a source comes in the context (ADR-0023): the project's `README.md` (0), its
+/// `Knowledge/` (1), the rest of the project (2), its `Session/` notes (3), Base (4), granted
+/// files (5).
+fn source_tier(kind: &str, path: &Path, project: Option<&Project>) -> u8 {
+    match kind {
+        "project" => {
+            let Some(project) = project else {
+                return 2;
+            };
+            let is_readme = path.parent() == Some(project.path.as_path())
+                && path
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("README.md"));
+            if is_readme {
+                0
+            } else if path.starts_with(project.path.join(KNOWLEDGE_DIR)) {
+                1
+            } else {
+                2
+            }
+        }
+        "session" => 3,
+        "base" => 4,
+        _ => 5,
+    }
+}
+
 fn source_kind_from_tag(kind: &str) -> SourceKind {
     match kind {
         "project" => SourceKind::Project,
@@ -292,8 +315,8 @@ pub struct ReadableSources {
     pub skipped: Vec<PathBuf>,
 }
 
-/// The one definition of what the model may read: Markdown in all of Base and, with a project,
-/// the whole project folder (its `Session/` folder as session sources), plus the project's
+/// The one definition of what the model may read: Markdown in all of Base (less what the
+/// project's `base_exclude` leaves out, ADR-0023) and, with a project, the whole project folder (its `Session/` folder as session sources), plus the project's
 /// active temporary grants, each a file or a folder. The secret block list applies to all of it;
 /// a grant inside Base or the project adds nothing new.
 pub fn readable_sources(
@@ -308,12 +331,21 @@ pub fn readable_sources(
         }
     };
 
+    let excluded: Vec<PathBuf> = project
+        .map(|project| project_base_exclusions(paths, project))
+        .unwrap_or_default()
+        .iter()
+        .map(|entry| entry.split('/').collect())
+        .collect();
     let base = paths.base_knowledge_path();
     let scan = scan_markdown_files(base, DEFAULT_SCOPE_DEPTH)?;
     readable
         .skipped
         .extend(scan.skipped.iter().map(|p| base.join(p)));
     for file in scan.files {
+        if excluded.iter().any(|entry| file.starts_with(entry)) {
+            continue;
+        }
         add(&mut readable, SourceKind::Base, base.join(file));
     }
 
@@ -364,6 +396,29 @@ pub fn readable_sources(
     readable.skipped.sort();
     readable.skipped.dedup();
     Ok(readable)
+}
+
+/// The Markdown files in `Base/` that a context may read, as paths relative to it with `/`
+/// between parts, sorted: what a project can leave out (ADR-0023). The same scan as
+/// [`readable_sources`], so names that look like secrets are not listed.
+pub fn base_markdown_files(paths: &WorkspacePaths) -> Result<Vec<String>> {
+    let base = paths.base_knowledge_path();
+    if !base.is_dir() {
+        return Ok(Vec::new());
+    }
+    let scan = scan_markdown_files(base, DEFAULT_SCOPE_DEPTH)?;
+    let mut files: Vec<String> = scan
+        .files
+        .iter()
+        .map(|file| {
+            file.components()
+                .map(|part| part.as_os_str().to_string_lossy().to_string())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .collect();
+    files.sort();
+    Ok(files)
 }
 
 pub fn collect_context_sources(root: &Path, max_depth: usize) -> Result<Vec<PathBuf>> {

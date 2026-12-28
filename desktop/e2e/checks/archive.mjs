@@ -27,7 +27,7 @@ await archivedNav.waitFor();
 check("the archived view replaces the project list", (await projectsNav.count()) === 0 && (await archivedNav.textContent()).includes("old-lab"));
 
 // An archived project is read-only.
-await archivedNav.getByRole("button", { name: "old-lab" }).click();
+await archivedNav.getByRole("button", { name: "old-lab", exact: true }).click();
 const tabs = (await page.getByRole("tab").allTextContents()).map((t) => t.trim());
 check("an archived project shows only its overview", JSON.stringify(tabs) === JSON.stringify(["Overview"]), JSON.stringify(tabs));
 check("it says it is archived and offers Restore", (await page.locator(".content").textContent()).includes("Archived.") && (await page.getByRole("button", { name: "Restore" }).isVisible()));
@@ -40,20 +40,20 @@ check("← Projects goes back to the project list", (await archivedNav.count()) 
 
 // Restore from the overview: back among the projects, opened on its chat.
 await toggle.click();
-await archivedNav.getByRole("button", { name: "old-lab" }).click();
+await archivedNav.getByRole("button", { name: "old-lab", exact: true }).click();
 await page.getByRole("button", { name: "Restore" }).click();
 await page.getByRole("button", { name: "Start session in old-lab" }).waitFor();
 check("a restored project is a normal project again, on its chat", (await page.getByRole("tab", { name: "Chat" }).getAttribute("aria-selected")) === "true");
 check("the sidebar shows the projects again, and no Archived button when none are left", (await projectsNav.count()) === 1 && (await toggle.count()) === 0);
 
 // Archive from the Overview with a chat session open: the session ends first.
-await projectsNav.getByRole("button", { name: "security", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).click();
-await page.getByRole("heading", { name: "Chat · security" }).waitFor();
+await projectsNav.getByRole("button", { name: "Security", exact: true }).click();
+await page.getByRole("button", { name: "Start session in Security" }).click();
+await page.getByRole("heading", { name: "Chat · Security" }).waitFor();
 await page.getByRole("tab", { name: "Overview" }).click();
 await page.getByRole("button", { name: "Archive" }).click();
 await toggle.waitFor();
-check("archiving moves the project out of the projects", (await projectsNav.getByRole("button", { name: "security", exact: true }).count()) === 0);
+check("archiving moves the project out of the projects", (await projectsNav.getByRole("button", { name: "Security", exact: true }).count()) === 0);
 check("the whole workspace is selected afterwards", (await page.getByRole("button", { name: "Whole workspace" }).getAttribute("class")).includes("active"));
 check("the open chat session in it was ended", (await page.locator(".sidebar .dot").count()) === 0);
 
@@ -70,7 +70,7 @@ await menu.getByRole("menuitem", { name: "Archive" }).click();
 await page.waitForFunction(() => document.querySelector(".archived-toggle")?.textContent === "Archived (2)");
 check("Archive in the menu archives the project", (await toggle.textContent()) === "Archived (2)");
 await toggle.click();
-await archivedNav.getByRole("button", { name: "demo-chat" }).click({ button: "right" });
+await archivedNav.getByRole("button", { name: "demo-chat", exact: true }).click({ button: "right" });
 await menu.getByRole("menuitem", { name: "Restore" }).click();
 await page.getByRole("button", { name: "Start session in demo-chat" }).waitFor();
 check("Restore in the menu restores it and opens it", (await projectsNav.getByRole("button", { name: "demo-chat", exact: true }).getAttribute("class")).includes("active"));
@@ -79,9 +79,9 @@ check("Restore in the menu restores it and opens it", (await projectsNav.getByRo
 await page.getByRole("button", { name: "+ New project" }).click();
 await page.getByLabel("Project name").fill("Security");
 await page.getByRole("button", { name: "Create", exact: true }).click();
-await page.getByRole("button", { name: "Start session in security" }).waitFor();
+await page.getByRole("button", { name: "Start session in Security" }).waitFor();
 await toggle.click();
-await archivedNav.getByRole("button", { name: "security" }).click({ button: "right" });
+await archivedNav.getByRole("button", { name: "Security", exact: true }).click({ button: "right" });
 await menu.getByRole("menuitem", { name: "Restore" }).click();
 await page.getByRole("alert").waitFor();
 check("restoring over an existing project is refused", (await page.getByRole("alert").textContent()).includes("Already exists"));

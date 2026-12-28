@@ -1,9 +1,12 @@
 // Section 4 of the release checklist: setting a project's model, clone, rename (and a name
 // that is taken), archive, restore and delete, and a broken project.toml. In a workspace of
 // its own, with the run's own Trash, so a deleted test project never reaches the desktop's Trash.
+// On Windows the Recycle Bin cannot be moved: the deleted project is found there by where it
+// came from and removed for good, and nothing else in the Recycle Bin is touched.
 
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { WINDOWS, recycledItems, removeRecycled } from "../platform.mjs";
 import { button, sleep, tab } from "../webdriver.mjs";
 
 /** Waits until `test()` is true, or fails with `message`. */
@@ -139,21 +142,47 @@ export const group = {
         );
       },
     },
-    {
-      name: "Delete moves a project to the Trash (the run's own)",
-      async run({ driver, run }) {
-        const projects = join(run.dir, "projects-workspace", "Projects");
-        const trash = join(run.data, "Trash", "files");
-        await driver.click("//nav//*[normalize-space()='Whole workspace']").catch(() => {});
-        await driver.contextClick(projectItem("beta"));
-        await driver.click(menuItem("Delete…"));
-        await driver.click(button("Move to Trash"));
-        await until(
-          () => !existsSync(join(projects, "beta")) && folders(trash).some((name) => name.startsWith("beta")),
-          () => `beta is not in ${trash} (it holds ${folders(trash).join(", ") || "nothing"})`,
-        );
-      },
-    },
+    WINDOWS
+      ? {
+          name: "Delete moves a project to the Recycle Bin (the item is removed again afterwards)",
+          async run({ driver, run }) {
+            const projects = join(run.dir, "projects-workspace", "Projects");
+            await driver.click("//nav//*[normalize-space()='Whole workspace']").catch(() => {});
+            await driver.contextClick(projectItem("beta"));
+            await driver.click(menuItem("Delete…"));
+            await driver.click(button("Move to Recycle Bin"));
+            let found = [];
+            await until(
+              () => !existsSync(join(projects, "beta")) && (found = recycledItems(projects, "beta")).length > 0,
+              () =>
+                existsSync(join(projects, "beta"))
+                  ? `${join(projects, "beta")} is still there after Move to Recycle Bin`
+                  : `beta from ${projects} is not in the Recycle Bin`,
+            );
+            try {
+              removeRecycled(found);
+            } catch (error) {
+              throw new Error(`beta reached the Recycle Bin, but could not be removed from it (remove it yourself): ${error.message}`, {
+                cause: error,
+              });
+            }
+          },
+        }
+      : {
+          name: "Delete moves a project to the Trash (the run's own)",
+          async run({ driver, run }) {
+            const projects = join(run.dir, "projects-workspace", "Projects");
+            const trash = join(run.data, "Trash", "files");
+            await driver.click("//nav//*[normalize-space()='Whole workspace']").catch(() => {});
+            await driver.contextClick(projectItem("beta"));
+            await driver.click(menuItem("Delete…"));
+            await driver.click(button("Move to Trash"));
+            await until(
+              () => !existsSync(join(projects, "beta")) && folders(trash).some((name) => name.startsWith("beta")),
+              () => `beta is not in ${trash} (it holds ${folders(trash).join(", ") || "nothing"})`,
+            );
+          },
+        },
     {
       // Last: the broken project blocks the validation gate for the rest of the workspace.
       name: "Validation reports a broken project.toml, its Overview points to Validation, and Archive still works",

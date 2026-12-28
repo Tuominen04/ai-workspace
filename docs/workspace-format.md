@@ -21,7 +21,7 @@ never the fixture.
 ## Layout
 
 ```text
-<workspace>/                    ~/AI unless chosen otherwise (see "User settings")
+<workspace>/                    ~/AI-Workspace (Windows: %USERPROFILE%\AI-Workspace) unless chosen otherwise
 ├── Base/                       notes shared by every project; Markdown read, three levels deep
 ├── Projects/
 │   ├── <project>/              one folder per project; its name is the project's folder name
@@ -85,6 +85,8 @@ specs_dir = "Specs"
 resources_dir = "Resources"
 session_dir = "Session"
 model = "qwen3:8b"                 # optional; the workspace default_model if missing
+context_window = 8192              # optional, tokens (ADR-0023); the Modelfile's num_ctx or 32768 if missing
+base_exclude = ["Fedora", "Identity/old.md"]   # optional (ADR-0023): Base folders or files, relative to Base/, this project leaves out
 ```
 
 ## Projects/&lt;project&gt;/Session/permissions.toml
@@ -129,12 +131,17 @@ occurred_at = "1795111673"
 
 ## User settings
 
-Outside the workspace, `~/.config/ai-workspace/config.toml` (or under `$XDG_CONFIG_HOME`)
-holds the one per-user setting:
+Outside the workspace, `~/.config/ai-workspace/config.toml` (or under `$XDG_CONFIG_HOME`; on
+Windows `%APPDATA%\ai-workspace\config.toml`) holds the one per-user setting:
 
 ```toml
-workspace_root = "/home/me/ai-local/workspaces"   # optional; ~/AI if missing
+workspace_root = "/home/me/ai-local/workspaces"   # optional; ~/AI-Workspace if missing
 ```
+
+On Windows the path is written with backslashes, for example
+`workspace_root = 'C:\Users\me\ai-local\workspaces'` (TOML's single quotes keep the
+backslashes as they are). The format is the same on both systems; paths stored in the
+workspace's own files are in the form of the system that wrote them.
 
 The `AI_WORKSPACE_HOME` environment variable, when set, decides instead. The app's only other
 state is the light or dark theme, kept in the window's own storage.

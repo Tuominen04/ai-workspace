@@ -50,3 +50,24 @@ export function dateText(unixSeconds: string): string {
 function capitalize(text: string): string {
   return text.length === 0 ? text : text[0]!.toUpperCase() + text.slice(1);
 }
+
+/**
+ * The folder a project name becomes, as the core normalizes it (lowercase, spaces to hyphens),
+ * or `null` for characters the core refuses. Only a preview: the core decides.
+ */
+export function folderFor(name: string): string | null {
+  const trimmed = name.trim();
+  if (trimmed === "" || !/^[A-Za-z0-9 _-]+$/.test(trimmed)) return null;
+  return trimmed.toLowerCase().split(/\s+/).join("-");
+}
+
+/**
+ * The hint under a project name being edited: which folder it becomes, or what is refused;
+ * nothing while the folder stays as it is.
+ */
+export function renameHint(folder: string, draft: string): string | null {
+  const next = folderFor(draft);
+  if (next === null) return "Letters, digits, spaces, - and _ only.";
+  if (next === folder) return null;
+  return `The folder becomes Projects/${next}. An open chat in it is ended.`;
+}

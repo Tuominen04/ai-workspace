@@ -1,12 +1,17 @@
 # User guide
 
 Everything AI Workspace does, for the person using it. To install, update or remove it
-(Fedora `.rpm`, Ubuntu/Debian/Mint `.deb`, or the AppImage for other distributions), see the
-[README](../README.md#quick-start).
+(Fedora `.rpm`, Ubuntu/Debian/Mint `.deb`, the AppImage for other distributions, or the setup
+`.exe` for Windows 11), see the [README](../README.md#quick-start).
+
+Paths are written the Linux way, with `~` for your home folder. On Windows, `~` is
+`%USERPROFILE%` (usually `C:\Users\<you>`) and the folders are separated by `\`; the few
+places where Windows differs are listed under [On Windows](#on-windows).
 
 - [The workspace](#the-workspace)
 - [The window](#the-window)
 - [Projects](#projects)
+  - [What goes where](#what-goes-where)
 - [Models](#models)
 - [Running Ollama in Podman](#running-ollama-in-podman)
 - [Chat](#chat)
@@ -19,22 +24,23 @@ Everything AI Workspace does, for the person using it. To install, update or rem
 - [When something goes wrong](#when-something-goes-wrong)
   - [Finding the cause of an error](#finding-the-cause-of-an-error)
 - [Privacy](#privacy)
+- [On Windows](#on-windows)
 
 ## The workspace
 
-Everything lives in one folder, `~/AI` unless you choose another. The app creates it only when
+Everything lives in one folder, `~/AI-Workspace` unless you choose another. The app creates it only when
 you press **Initialize the workspace** (it offers that the first time):
 
 ```text
-~/AI/
+~/AI-Workspace/
 ├── Base/        notes every project shares (about you, your systems, your habits)
 ├── Projects/    one folder per project
 │   ├── home-lab/
-│   │   ├── Knowledge/   notes about the project
-│   │   ├── Specs/       plans and requirements
-│   │   ├── Resources/   reference material
-│   │   ├── Session/     notes saved after chats
-│   │   ├── README.md    the project's description
+│   │   ├── Knowledge/   your notes, decisions and how-tos for the project
+│   │   ├── Specs/       plans and requirements for work in progress
+│   │   ├── Resources/   reference material, as Markdown excerpts
+│   │   ├── Session/     kept by the app: chat notes and permissions
+│   │   ├── README.md    the project's description and goal
 │   │   └── project.toml its name, description and model
 │   └── Archive/  archived projects
 ├── Config/      workspace.toml: the default model and new-project folders
@@ -49,15 +55,17 @@ elsewhere, except which folder to use (see
 
 ## The window
 
-The sidebar lists **Whole workspace** and your projects. What you select decides the tabs:
+The sidebar lists **Whole workspace** and your projects, by their names (the folder name shows
+only when a project's `project.toml` cannot be read). What you select decides the tabs:
 
 | Selected | Tabs |
 |---|---|
 | Whole workspace | **Overview** (the folder and where it was chosen), **Validation**, **Search**, **Configuration** |
 | A project | **Chat** (opened first), **Overview**, **Search**, **Permissions** |
 
-Right-click a project for **Rename…**, **Clone**, **Archive** and **Delete…**. A green dot
-marks the project with an open chat. **Archived (N)** at the bottom shows archived projects;
+Projects are listed by their names. Right-click a project, or point at it and click **⋯**, for
+**Rename**, **Clone**, **Archive** and **Delete**; double-click a name to rename it right there.
+A green dot marks the project with an open chat. **Archived (N)** at the bottom shows archived projects;
 **Theme** switches between your system's colours, light and dark.
 
 ## Projects
@@ -67,7 +75,35 @@ the folder: "Home Lab" is `Projects/home-lab`. Names may use letters, digits, sp
 `_`; a few are reserved (`Base`, `Projects`, `Cache`, `Logs`, `Config`, `Archive`).
 
 Put Markdown notes (`.md`) anywhere in the project folder. Subfolders are fine, up to three
-levels deep.
+levels deep: `Knowledge/router/notes.md` is read, a folder below `router/` is not.
+
+### What goes where
+
+The model reads every folder the same way (see [What the model reads](#what-the-model-reads)),
+so the names are there to keep your notes in order. This layout works well:
+
+| Where | What to put there |
+|---|---|
+| `Base/` | Short facts every project needs: about you, your systems, your habits. |
+| `README.md` | One paragraph on what the project is and its goal. The app writes it from the description you give. |
+| `Knowledge/` | Your own notes, decisions and how-tos. The heart of what the model knows about the project. |
+| `Specs/` | Plans and requirements for work in progress. |
+| `Resources/` | Reference material you copied in, such as excerpts of documentation or a config file, saved as `.md`. |
+| `Session/` | Leave it to the app: it saves chat notes and the chat's permissions (`permissions.toml`) here. |
+
+Two things follow from how the model reads them:
+
+- **Only `.md` files count.** PDFs, Word files, images and plain `.txt` are ignored; convert
+  what you want the model to read to Markdown.
+- **Everything shares one context budget.** The project's notes are taken first, `README.md`
+  and `Knowledge` ahead of the rest; Base and granted notes get the room that is left, and a
+  note that does not fit is cut.
+- **Leave out the Base notes a project doesn't need.** On the project's **Overview**, next to
+  **Base**, **Manage…** shows Base as a tree of folders and notes. Uncheck a whole folder or
+  single notes, then **Save**: the project's chats and search no longer read them, while other
+  projects still do. It is saved as `base_exclude` in the project's `project.toml`, for example
+  `base_exclude = ["Fedora", "Identity/old.md"]`. Keep `Base` short, and keep `Resources`
+  to the excerpts you need rather than whole manuals.
 
 ## Models
 
@@ -86,6 +122,12 @@ ollama pull qwen3:8b
 - **The workspace default:** shown in **Configuration**, set as `default_model` in
   `Config/workspace.toml`.
 
+**Context window.** Each chat asks Ollama to run the model with a 32,768-token window, or the
+model's largest window if that is smaller. A model whose Modelfile sets `num_ctx` gets that
+instead. A larger window needs more memory: if a model no longer loads or gets slow, set a
+smaller one for the project in its `project.toml`, for example `context_window = 8192` (or a
+larger one, up to what the model supports).
+
 A model you built with your own instructions (an Ollama Modelfile with a `SYSTEM` prompt, such
 as a security advisor) keeps them: the chat shows "the model's own instructions are kept", and
 your notes are added after its rules. See Ollama's
@@ -93,7 +135,9 @@ your notes are added after its rules. See Ollama's
 
 ## Running Ollama in Podman
 
-Instead of installing Ollama, you can run it in a Podman container; AI Workspace then starts
+On Linux, instead of installing Ollama, you can run it in a Podman container (not on
+Windows, where Podman needs a virtual machine: there, `runtime = "podman"` is refused with a
+message saying to use `runtime = "ollama"`); AI Workspace then starts
 the container when a chat needs it and stops it when the app closes. The app never downloads
 anything itself, so you fetch the image once:
 
@@ -105,7 +149,7 @@ anything itself, so you fetch the image once:
    ```
 
 2. Open your workspace's configuration file: `Config/workspace.toml` inside your workspace
-   folder (`~/AI/Config/workspace.toml` unless you chose another folder; **Configuration** in
+   folder (`~/AI-Workspace/Config/workspace.toml` unless you chose another folder; **Configuration** in
    the app shows the exact path as "Configuration file"). It has a `runtime = "ollama"` line;
    change it to:
 
@@ -190,6 +234,13 @@ On a project's **Chat**, **Start session**. AI Workspace starts Ollama if it is 
 - **Replies** appear as they are written and are formatted (headings, lists, tables, code).
   Links and images in a reply are shown as text and never opened, so nothing reaches the
   internet.
+- **Your messages** can use `**bold**`, `_italic_` (or `*italic*`) and `` `code` ``. The
+  message box shows the formatting as you type, with the markers dimmed, and the sent message
+  shows it without them. Anything else, such as `#` or `1.` at the start of a line, a link or
+  `$5`, stays as you typed it.
+- **Math** the model writes in LaTeX is typeset: `$…$` within a line (`A $\rightarrow$ B`
+  shows an arrow) and `$$…$$` on lines of its own. Dollar amounts such as "$5 and $10" stay
+  text, and LaTeX that cannot be read is shown as written. The fonts come with the app.
 - **Scrolling:** while you are at the end of the conversation, it follows a reply as it is
   written. Scroll up to read and it stays where you are, also when the reply finishes; scroll
   back down to the end, or send a message, and it follows again.
@@ -213,7 +264,8 @@ Ending a chat also ends any temporary permissions you gave during it.
 
 The model never opens files itself; AI Workspace gives it a selection with each message:
 
-- Markdown notes in `Base` and in the selected project (its whole folder);
+- Markdown notes in `Base` and in the selected project (its whole folder: `Knowledge`,
+  `Specs`, `Resources`, `Session` and the top level alike), up to three levels deep;
 - notes you granted for this chat (see [Permissions](#permissions)).
 
 Only `.md` files are read. Names that look like secrets are never read, even when granted:
@@ -221,8 +273,12 @@ anything with `password`, `secret` or `token` in its name, key files such as `id
 `*.pem`, `.env` files, and anything in a folder with such a name. Rename a note if it is
 skipped by mistake.
 
-How much fits depends on the model's context window. The most relevant notes for your question
-come first; a note that does not fit whole is cut and marked.
+How much fits depends on the context window the chat runs the model with: 32,768 tokens, or
+less if the model supports less (see [Models](#models)). The context list shows it. The project
+comes first: its `README.md`, then `Knowledge`, then the rest of the project, then `Session`
+notes, and only then `Base` and granted notes. Within each, the notes most relevant to your
+question come first; a note that does not fit whole is cut and marked.
+If a reply stops because the window filled up, the chat keeps it and says it was cut off.
 
 The conversation itself is sent with every message too. When a long chat no longer fits, the
 model gets the latest messages and the oldest ones are left out; the chat says so when that
@@ -247,17 +303,27 @@ read.
 
 ## Archive, clone, rename and delete
 
-All four are in a project's right-click menu and on its **Overview**.
+All four are in a project's menu (right-click or **⋯** in the sidebar) and on its
+**Overview**.
+
+To change a project's **description**, point at it on the Overview and click ✎, or
+double-click it; Shift+Enter starts a new line and Enter saves. It changes `description` in
+`project.toml`; the project's `README.md` is yours and stays as it is. The next chat starts
+from the new description.
 
 - **Archive** moves the project, unchanged, to `Projects/Archive/`. Find it under
   **Archived (N)** and **Restore** it when you need it again.
 - **Clone** copies the project, notes and past sessions included, into a new project such as
   "Home Lab (Clone)". The copy starts without temporary permissions.
-- **Rename…** changes the name and the folder together; the dialog shows the new folder before
-  you save. Archived projects are restored before renaming.
-- **Delete…** asks first, then moves the project to the Trash, where the Files app can restore
+- **Rename** turns the name into a text box, on the Overview or in the sidebar (double-clicking
+  the name, or the ✎ that shows when you point at it on the Overview, does the same). The name
+  and the folder change together; the line under the box shows the new folder before you save.
+  Enter or clicking elsewhere saves, Escape cancels. Archived projects are restored before
+  renaming.
+- **Delete** asks first, then moves the project to the Trash, where the Files app can restore
   it. GNOME can empty the Trash after 30 days: Settings → Privacy & Security → File History &
   Trash. If a drive has no Trash, a second warning offers to erase the project permanently.
+  On Windows the project goes to the Recycle Bin, where **Restore** puts it back.
 
 An open chat in the project is ended first. When a name is already taken, the app says
 "Already exists" and changes nothing.
@@ -272,9 +338,9 @@ can be put away.
 
 ## Choosing the workspace folder
 
-To use another folder than `~/AI`, create it and choose it under **Configuration** →
+To use another folder than `~/AI-Workspace`, create it and choose it under **Configuration** →
 **Workspace folder**. An open chat is ended first. The choice is saved in
-`~/.config/ai-workspace/config.toml`:
+`~/.config/ai-workspace/config.toml` (on Windows `%APPDATA%\ai-workspace\config.toml`):
 
 ```toml
 workspace_root = "/home/you/ai-local/workspaces"
@@ -282,7 +348,7 @@ workspace_root = "/home/you/ai-local/workspaces"
 
 If the `AI_WORKSPACE_HOME` environment variable is set, it decides instead; Configuration says
 so and offers **Switch now** to use your saved folder until the app restarts. Delete the config
-file to go back to `~/AI`. If the folder has no workspace yet, the app creates nothing in it:
+file to go back to `~/AI-Workspace`. If the folder has no workspace yet, the app creates nothing in it:
 **Whole workspace** → **Overview** says so, and **Initialize the workspace** creates the
 standard folders and `Config/workspace.toml`.
 
@@ -318,6 +384,10 @@ list in a chat says which):
   messages go to the terminal the app was started from. Close the app, run `ai-workspace` in a
   terminal, and repeat what failed.
 - **Ollama in Podman**: `podman logs ai-workspace-ollama` while the session is open.
+- **On Windows**, Ollama for Windows writes its messages to `%LOCALAPPDATA%\Ollama\server.log`
+  (the Ollama icon in the notification area → **View logs** opens the folder). When the app
+  started Ollama itself, start the Ollama app instead and repeat what failed, so the messages
+  land there.
 
 Common causes in Ollama's messages: not enough memory for the model (choose a smaller one), a
 processor without the instructions Ollama needs (in a virtual machine, give it the host's
@@ -332,8 +402,8 @@ grant, refusal and revocation. The app keeps no other log, and sends nothing any
 AI Workspace connects only to Ollama on your own computer (`127.0.0.1:11434`). It sends no
 telemetry, needs no account, and changes files only when you ask: creating, saving a note,
 granting, archiving, cloning, renaming or deleting. Removing the app (`sudo dnf remove
-ai-workspace`, `sudo apt remove ai-workspace`, or deleting the AppImage) leaves your workspace
-untouched.
+ai-workspace`, `sudo apt remove ai-workspace`, deleting the AppImage, or uninstalling on
+Windows) leaves your workspace untouched.
 
 **Ollama itself.** Recent Ollama versions contact `ollama.com` on their own when they start,
 for model recommendations and a list of cloud models. When the app starts Ollama (`ollama
@@ -355,3 +425,35 @@ AI Workspace or the workspace:
 4. `systemctl show ollama --property=Environment` now shows `OLLAMA_NO_CLOUD=1`.
 
 For a container you start yourself, add `--env OLLAMA_NO_CLOUD=1` to `podman run`.
+
+On Windows, the Ollama app reads the setting from your user environment variables:
+
+1. Open Start, search for "environment variables", and choose **Edit environment variables
+   for your account**.
+2. Under **User variables**, choose **New…**, name it `OLLAMA_NO_CLOUD`, value `1`, and press
+   **OK** twice.
+3. Quit Ollama (its icon in the notification area → **Quit Ollama**) and start it again from
+   the Start menu.
+
+## On Windows
+
+AI Workspace on Windows 11 works as on Linux, with these differences:
+
+- **Folders.** The workspace is `%USERPROFILE%\AI-Workspace` unless you choose another, and
+  the saved choice is in `%APPDATA%\ai-workspace\config.toml`. The app itself is installed in
+  `%LOCALAPPDATA%\AI Workspace`.
+- **Ollama.** Use [Ollama for Windows](https://ollama.com/download/windows). While its app
+  runs in the notification area, AI Workspace uses it; when it does not, AI Workspace starts
+  `ollama serve` itself, without a window, and stops it (and the model processes it started)
+  when the app closes. Both keep models in `%USERPROFILE%\.ollama\models`, so they see the
+  same models. Ollama in Podman is Linux only.
+- **Installing.** The setup is not signed yet, so SmartScreen may warn the first time: **More
+  info** → **Run anyway**. The window uses Microsoft Edge WebView2, which is part of
+  Windows 11. The app turns off WebView2's own requests to Microsoft (its feature
+  configuration and component updates) so that it connects only to Ollama (ADR-0022);
+  WebView2 itself is still updated by Windows.
+- **Updating.** Run the new release's setup; it replaces the installed version.
+- **Removing.** Settings → Apps → Installed apps → **AI Workspace** → **Uninstall**. Your
+  workspace and `config.toml` stay. If you tick the uninstaller's option to delete the
+  application data, it also removes the window's own storage (the theme choice), nothing else.
+- **Deleting a project** moves it to the Recycle Bin.

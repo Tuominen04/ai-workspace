@@ -2,9 +2,9 @@
 // the Ollama image), so the report says why instead of failing; and the steps several groups
 // start with.
 
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { WINDOWS, findCommand } from "./platform.mjs";
 import { button, sleep, tab } from "./webdriver.mjs";
 
 export class Skip extends Error {}
@@ -60,12 +60,7 @@ export async function ollamaAnswers() {
 
 /** Whether the `ollama` command is installed, so the app can start Ollama when none runs. */
 export function ollamaInstalled() {
-  try {
-    execFileSync("sh", ["-c", "command -v ollama"], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
+  return findCommand("ollama") !== null;
 }
 
 /**
@@ -93,9 +88,10 @@ export async function needModelIn(options, wasRunning) {
   }
   const wanted = options.model.includes(":") ? options.model : `${options.model}:latest`;
   if (names.includes(wanted)) return;
+  if (wasRunning) throw new Skip(`the Ollama that answers does not have ${options.model}: \`ollama pull ${options.model}\``);
   throw new Skip(
-    wasRunning
-      ? `the Ollama that answers does not have ${options.model}: \`ollama pull ${options.model}\``
+    WINDOWS
+      ? `the Ollama the app started (models in %USERPROFILE%\\.ollama\\models, the same as Ollama for Windows') does not have ${options.model}: start Ollama from the Start menu and run \`ollama pull ${options.model}\` once`
       : `the Ollama the app started (your own, with models in ~/.ollama/models, not the service's) does not have ${options.model}: start the service (\`sudo systemctl start ollama\`), or run \`ollama serve\` and then \`ollama pull ${options.model}\` once`,
   );
 }

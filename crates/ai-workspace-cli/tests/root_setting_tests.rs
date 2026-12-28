@@ -1,6 +1,7 @@
 //! The workspace folder can be saved with `config set-root` and is found again
-//! without `AI_WORKSPACE_HOME`. Every test gives the binary its own HOME and
-//! XDG_CONFIG_HOME so nothing touches the real home directory.
+//! without `AI_WORKSPACE_HOME`. Every test gives the binary its own home and
+//! per-user settings folders (HOME and XDG_CONFIG_HOME on Linux, USERPROFILE and
+//! APPDATA on Windows) so nothing touches the real home directory.
 
 use assert_cmd::Command;
 use predicates::prelude::*;
@@ -20,8 +21,11 @@ impl Sandbox {
             .expect("system clock should be after unix epoch")
             .as_nanos();
         let home = std::env::temp_dir().join(format!("ai-workspace-root-{name}-{unique}"));
+        fs::create_dir_all(home.join("xdg")).expect("sandbox should be created");
+        // In canonical form, as the app resolves the workspace folder: on Windows the
+        // runner's temp folder can be an 8.3 short name.
+        let home = ai_workspace_core::paths::canonical(&home).expect("sandbox should canonicalize");
         let config_home = home.join("xdg");
-        fs::create_dir_all(&config_home).expect("sandbox should be created");
         Self { home, config_home }
     }
 
@@ -33,14 +37,17 @@ impl Sandbox {
         let mut cmd = Command::cargo_bin("ai-workspace").expect("binary should exist");
         cmd.env_remove("AI_WORKSPACE_HOME")
             .env("HOME", &self.home)
-            .env("XDG_CONFIG_HOME", &self.config_home);
+            .env("XDG_CONFIG_HOME", &self.config_home)
+            .env("USERPROFILE", &self.home)
+            .env("APPDATA", &self.config_home);
         cmd
     }
 
     fn folder(&self, name: &str) -> PathBuf {
         let folder = self.home.join(name);
         fs::create_dir_all(&folder).expect("folder should be created");
-        fs::canonicalize(folder).expect("folder should canonicalize")
+        // As the app shows it: without Windows' `\\?\` prefix.
+        ai_workspace_core::paths::canonical(&folder).expect("folder should canonicalize")
     }
 }
 
@@ -128,7 +135,7 @@ fn without_any_setting_the_default_folder_is_used() {
     let status = stdout_of(sandbox.command().arg("status"));
     assert_eq!(
         root_line(&status),
-        sandbox.home.join("AI").display().to_string()
+        sandbox.home.join("AI-Workspace").display().to_string()
     );
     assert!(status.contains("Root chosen by: default location"));
 }

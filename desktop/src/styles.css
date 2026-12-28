@@ -555,11 +555,13 @@ button:focus-visible {
   margin: 3px 0;
 }
 
-.markdown code {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 0 4px;
+/* Inline code as a filled, rounded chip, readable on both bubbles in both themes. */
+.markdown code,
+.line.you code {
+  background: rgba(127, 135, 150, 0.18);
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+  font-size: 0.9em;
 }
 
 .markdown pre {
@@ -570,10 +572,22 @@ button:focus-visible {
   overflow-x: auto;
 }
 
+/* Math (KaTeX). A wide formula scrolls instead of widening the chat; LaTeX that KaTeX cannot
+   read is shown as written, in the text colour rather than KaTeX's red. */
+.markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.markdown .katex-error {
+  color: inherit;
+}
+
 .markdown pre code {
   background: none;
   border: none;
   padding: 0;
+  font-size: inherit;
 }
 
 .markdown hr {
@@ -710,6 +724,65 @@ button:focus-visible {
 .composer textarea {
   flex: 1;
   resize: vertical;
+}
+
+/* The message box and its preview layer (MessageBox.tsx). Both draw the same text with the same
+   box metrics; the box's own text is transparent, so only its caret and selection show, over
+   the layer. */
+.message-box {
+  flex: 1;
+  display: flex;
+  position: relative;
+  background: var(--surface);
+  border-radius: 6px;
+}
+
+.message-box textarea {
+  position: relative;
+  color: transparent;
+  caret-color: var(--text);
+  background: transparent;
+}
+
+.message-box textarea::placeholder {
+  color: var(--muted);
+}
+
+.message-box textarea::selection {
+  color: transparent;
+  background: var(--accent-soft);
+}
+
+.message-preview {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  pointer-events: none;
+  border: 1px solid transparent;
+  padding: 7px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--text);
+}
+
+.message-preview .marker {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.message-preview .bold {
+  -webkit-text-stroke: 0.04em currentColor;
+}
+
+.message-preview .italic > span {
+  display: inline-block;
+  transform: skewX(-12deg);
+}
+
+.message-preview .code {
+  background: rgba(127, 135, 150, 0.18);
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px rgba(127, 135, 150, 0.18);
 }
 
 .new-project {
@@ -893,4 +966,175 @@ button.quiet.danger {
 .help-text p,
 .help-text ul {
   margin: 4px 0;
+}
+
+/* The Base notes dialog (ADR-0023): the window behind is blurred, the tree scrolls. */
+.overlay.blurred {
+  backdrop-filter: blur(4px);
+}
+
+.dialog.wide {
+  width: min(620px, 100%);
+  max-height: 75vh;
+}
+
+.base-tree,
+.base-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.base-tree {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.base-tree ul {
+  padding-left: 22px;
+}
+
+.base-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.base-row label,
+label.base-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.base-row.file {
+  padding-left: 24px;
+}
+
+.tree-toggle {
+  width: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.folder-name {
+  font-weight: 600;
+}
+
+/* Editing in place (spec 014): hovering editable text shows a text-box outline and a ✎ button. */
+.inline-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: -3px -6px;
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: text;
+}
+
+.inline-value {
+  white-space: pre-wrap;
+}
+
+.inline-text:hover,
+.inline-text:focus-within {
+  border-color: var(--line);
+}
+
+.edit-icon {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9em;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.inline-text:hover .edit-icon,
+.edit-icon:focus-visible {
+  opacity: 1;
+}
+
+.edit-icon:hover {
+  color: var(--accent);
+}
+
+.text-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-size: 14px;
+  font-weight: normal;
+}
+
+.heading-editor {
+  flex: 1;
+}
+
+.heading-editor .text-editor input {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.text-editor textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+/* A project in the sidebar: the name, and a ⋯ button shown on hover or focus. */
+.item-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.item-row .item {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 28px;
+}
+
+.item-more {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.4;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.item-row:hover .item-more,
+.item-row:focus-within .item-more {
+  opacity: 1;
+}
+
+.item-more:hover {
+  color: var(--text);
+}
+
+.item-row.editing {
+  padding: 2px 0;
 }

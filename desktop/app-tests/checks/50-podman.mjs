@@ -10,6 +10,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { WINDOWS } from "../platform.mjs";
 import { Skip, ask, ollamaAnswers, projectItem, setModel, until, workspaceWithProject } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
 
@@ -78,6 +79,8 @@ export const group = {
   name: "Ollama in Podman",
   workspace: "podman-workspace",
   ownData: false,
+  // The app refuses runtime = "podman" on Windows, where Podman needs a virtual machine.
+  skip: () => (WINDOWS ? "Ollama in Podman is Linux only; the app does not run it on Windows (ADR-0020)" : null),
   checks: [
     {
       name: "A missing Ollama image is named with the command that downloads it, and nothing is pulled",

@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
           components: rustfmt, clippy
@@ -50,6 +50,44 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace --exclude ai-workspace-desktop
 
+  # The layering rules as their own check, so a broken one is named on the pull request.
+  # `check` runs these tests too, with the rest.
+  architecture:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - name: Architecture rules
+        run: cargo test --locked -p ai-workspace-core --test architecture_tests
+
+  # The core and the CLI on Windows (spec 012, ADR-0020): lint for the Windows-only code and
+  # the same tests, so the core stays portable. Format is checked once, above.
+  check-windows:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --exclude ai-workspace-desktop --all-targets -- -D warnings
+
+      # As on Linux; the tests that run the binary also set USERPROFILE and APPDATA.
+      # --no-fail-fast reports every failing test binary, not only the first.
+      - name: Test
+        run: cargo test --locked --no-fail-fast --workspace --exclude ai-workspace-desktop
+
   # The desktop app's Rust shell (ADR-0009).
   desktop-shell:
     needs: changes
@@ -63,7 +101,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
           components: clippy
@@ -81,6 +119,27 @@ jobs:
       - name: Bindings are current
         run: git diff --exit-code -- desktop/src/lib/bindings
 
+  # The desktop app's Rust shell on Windows (spec 012, FR-010): it builds there, with the
+  # Windows icon and tauri.windows.conf.json, and its tests pass. The bindings are checked
+  # once, above.
+  desktop-shell-windows:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          components: clippy
+
+      - name: Lint
+        run: cargo clippy --locked -p ai-workspace-desktop --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --no-fail-fast -p ai-workspace-desktop
+
   # The desktop app's interface: lint, types, unit tests and a production build.
   desktop-interface:
     needs: changes
@@ -91,7 +150,7 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -112,7 +171,7 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm

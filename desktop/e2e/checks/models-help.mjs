@@ -7,7 +7,7 @@ const browser = await launch();
 
 async function openModelEditor(page) {
   await page.goto(URL);
-  await page.getByRole("button", { name: "security", exact: true }).click();
+  await page.getByRole("button", { name: "Security", exact: true }).click();
   await page.getByRole("tab", { name: "Overview" }).click();
   await page.getByRole("heading", { name: "Security" }).waitFor();
   await page.getByRole("button", { name: "Change" }).click();

@@ -31,11 +31,14 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
             if path.is_dir() {
                 stack.push(path);
             } else {
+                // Written with `/` on every system, so the tests can name files one way.
                 let rel = path
                     .strip_prefix(dir)
                     .expect("inside")
-                    .display()
-                    .to_string();
+                    .components()
+                    .map(|part| part.as_os_str().to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("/");
                 out.push((rel, fs::read(&path).expect("readable test file")));
             }
         }

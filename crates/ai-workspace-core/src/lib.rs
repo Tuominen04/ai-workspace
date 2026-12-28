@@ -4,6 +4,9 @@
 //! front end's command; front ends such as the `ai-workspace` CLI render
 //! what it returns. See ADR-0008 in `DECISIONS.md`.
 
+// The core returns data; printing belongs to the front ends.
+#![deny(clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)]
+
 pub mod config;
 pub mod context;
 pub mod error;

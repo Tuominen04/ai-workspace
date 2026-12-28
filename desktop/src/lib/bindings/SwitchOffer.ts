@@ -9,7 +9,7 @@ export type SwitchOffer = {
  */
 variable_root: string, 
 /**
- * The folder Switch now would use: the saved one, else `~/AI`.
+ * The folder Switch now would use: the saved one, else `~/AI-Workspace`.
  */
 saved_root: string, 
 /**

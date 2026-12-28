@@ -55,6 +55,9 @@ fn a_file_that_does_not_fit_is_cut_and_marked() {
         .collect();
     fs::write(knowledge.join("history.md"), &history).expect("write");
     fs::write(knowledge.join("short.md"), "# Short\nfirewall note\n").expect("write");
+    // The README comes first (ADR-0023); without it the cut leaves the same room as before for
+    // the short note, which is what this test is about.
+    fs::remove_file(created.project.path.join("README.md")).expect("remove README");
 
     let budget = ContextBudget {
         max_sources: 8,

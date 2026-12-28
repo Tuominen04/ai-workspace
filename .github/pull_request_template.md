@@ -9,7 +9,7 @@
 ## Checks
 
 - [ ] The checks for what I changed pass locally (see "Commands" in `CLAUDE.md`, or `docs/development.md`).
-- [ ] Behaviour changes have tests; user-visible changes are in `README.md` / `docs/user-guide.md`.
+- [ ] Behaviour changes have tests; user-visible changes are in `README.md` / `docs/user-guide.md`, with a line under Unreleased in `CHANGELOG.md`.
 - [ ] No cloud dependency, telemetry or automatic writes added (`SECURITY.md`).
 
 ## Testing guide

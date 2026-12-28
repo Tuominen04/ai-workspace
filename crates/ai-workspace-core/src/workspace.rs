@@ -25,6 +25,14 @@ pub struct ProjectMetadata {
     pub session_dir: String,
     #[serde(default)]
     pub model: Option<String>,
+    /// The context window to run the project's chats with, in tokens (ADR-0023); the model's
+    /// own setting or 32768 if missing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_window: Option<u32>,
+    /// Folders or files under `Base/`, relative to it with `/` between parts, that this
+    /// project's context and search leave out (ADR-0023).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub base_exclude: Vec<String>,
 }
 
 pub fn resolve_model(config: &WorkspaceConfig, metadata: &ProjectMetadata) -> String {
@@ -494,6 +502,8 @@ pub fn create_project(
             resources_dir: "Resources".to_string(),
             session_dir: "Session".to_string(),
             model: None,
+            context_window: None,
+            base_exclude: Vec::new(),
         };
 
         save_project_metadata(paths, &project_root, config.metadata_filename(), &metadata)?;
@@ -563,6 +573,89 @@ pub fn set_project_model(
 
     let (project, mut metadata) = inspect_project(paths, config, project_name)?;
     metadata.model = model.map(str::to_string);
+    save_project_metadata(paths, &project.path, config.metadata_filename(), &metadata)?;
+    Ok((project, metadata))
+}
+
+/// The longest description a project may have, in characters.
+const MAX_DESCRIPTION_CHARS: usize = 2000;
+
+/// Sets a project's description (`description` in its `project.toml`). Trimmed; at most
+/// 2000 characters, and no control characters other than line breaks. `README.md` is not
+/// touched: after creation it is the person's own file.
+pub fn set_project_description(
+    paths: &WorkspacePaths,
+    config: &WorkspaceConfig,
+    project_name: &str,
+    description: &str,
+) -> Result<(Project, ProjectMetadata)> {
+    let description = description.trim().replace("\r\n", "\n");
+    if description.chars().count() > MAX_DESCRIPTION_CHARS
+        || description
+            .chars()
+            .any(|c| c.is_control() && c != '\n' && c != '\t')
+    {
+        return Err(AppError::Message(format!(
+            "a description must be at most {MAX_DESCRIPTION_CHARS} characters of plain text"
+        )));
+    }
+    let (project, mut metadata) = inspect_project(paths, config, project_name)?;
+    metadata.description = description;
+    save_project_metadata(paths, &project.path, config.metadata_filename(), &metadata)?;
+    Ok((project, metadata))
+}
+
+/// The name a project is shown by (`display_name` in its `project.toml`), or `None` when the
+/// file cannot be read or the name is blank, so a front end falls back to the folder name.
+pub fn project_display_name(paths: &WorkspacePaths, project: &Project) -> Option<String> {
+    let config = crate::config::load_workspace_config(paths).ok()?;
+    load_project_metadata(paths, &project.path, config.metadata_filename())
+        .ok()
+        .map(|metadata| metadata.display_name.trim().to_string())
+        .filter(|name| !name.is_empty())
+}
+
+/// What a project leaves out of Base (`base_exclude` in its `project.toml`); nothing if the
+/// file cannot be read, so a broken project file never hides Base by mistake.
+pub fn project_base_exclusions(paths: &WorkspacePaths, project: &Project) -> Vec<String> {
+    let Ok(config) = crate::config::load_workspace_config(paths) else {
+        return Vec::new();
+    };
+    load_project_metadata(paths, &project.path, config.metadata_filename())
+        .map(|metadata| metadata.base_exclude)
+        .unwrap_or_default()
+}
+
+/// Sets which folders or files under `Base/` a project leaves out (ADR-0023). Each entry is a
+/// path relative to `Base/`, with `/` or a backslash between parts; it may not be empty, absolute or
+/// contain `..`. Entries are stored with `/`, sorted and without repeats. An entry that names
+/// nothing (yet) is kept and simply leaves nothing out.
+pub fn set_base_exclusions(
+    paths: &WorkspacePaths,
+    config: &WorkspaceConfig,
+    project_name: &str,
+    entries: &[String],
+) -> Result<(Project, ProjectMetadata)> {
+    let mut cleaned = Vec::new();
+    for entry in entries {
+        let parts: Vec<&str> = entry
+            .trim()
+            .split(['/', '\\'])
+            .filter(|part| !part.is_empty() && *part != ".")
+            .collect();
+        let absolute = entry.trim().starts_with(['/', '\\']) || entry.contains(':');
+        if parts.is_empty() || absolute || parts.contains(&"..") {
+            return Err(AppError::Message(format!(
+                "'{entry}' is not a folder or file inside Base"
+            )));
+        }
+        cleaned.push(parts.join("/"));
+    }
+    cleaned.sort();
+    cleaned.dedup();
+
+    let (project, mut metadata) = inspect_project(paths, config, project_name)?;
+    metadata.base_exclude = cleaned;
     save_project_metadata(paths, &project.path, config.metadata_filename(), &metadata)?;
     Ok((project, metadata))
 }
@@ -905,7 +998,7 @@ pub fn grant_temporary_permission(
     if let Some(existing) = set
         .temporary_grants
         .iter_mut()
-        .find(|grant| grant.canonical_path == canonical_str)
+        .find(|grant| same_path(&grant.canonical_path, &canonical_str))
     {
         existing.status = PermissionStatus::Active;
         let existing_grant = existing.clone();
@@ -972,10 +1065,9 @@ pub fn revoke_temporary_permission(
     let mut set = initialize_permission_session(paths, project)?;
     let lookup = normalize_permission_lookup_path(requested_path)?;
 
-    let maybe_index = set
-        .temporary_grants
-        .iter()
-        .position(|grant| grant.canonical_path == lookup || grant.display_path == requested_path);
+    let maybe_index = set.temporary_grants.iter().position(|grant| {
+        same_path(&grant.canonical_path, &lookup) || same_path(&grant.display_path, requested_path)
+    });
 
     let index =
         maybe_index.ok_or_else(|| AppError::PermissionGrantNotFound(requested_path.to_string()))?;
@@ -1091,7 +1183,9 @@ pub fn ensure_permission_access(
     let lookup = normalize_permission_lookup_path(requested_path)?;
 
     for grant in set.default_grants.iter().chain(set.temporary_grants.iter()) {
-        if grant.canonical_path == lookup || grant.display_path == requested_path {
+        if same_path(&grant.canonical_path, &lookup)
+            || same_path(&grant.display_path, requested_path)
+        {
             if grant.status == PermissionStatus::Unavailable {
                 return Err(AppError::Message(format!(
                     "permission exists but path is currently unavailable: {}",
@@ -1229,6 +1323,17 @@ fn default_grant(session_id: &str, path: &Path, now: &str, source: &str) -> Perm
 
 fn generate_id(prefix: &str) -> String {
     format!("{prefix}-{}", unix_timestamp())
+}
+
+/// Whether two stored paths name the same file or folder: exact on Linux, ignoring letter case
+/// on Windows, whose file system does (spec 012, FR-005). For a path that still exists, its
+/// canonical form already settles this; this also covers one that is gone.
+fn same_path(left: &str, right: &str) -> bool {
+    if cfg!(windows) {
+        left.eq_ignore_ascii_case(right)
+    } else {
+        left == right
+    }
 }
 
 fn normalize_permission_lookup_path(input: &str) -> Result<String> {

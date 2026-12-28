@@ -9,6 +9,8 @@ fn ai(root: &std::path::Path, args: &[&str]) -> std::process::Output {
         .env("AI_WORKSPACE_HOME", root)
         .env("HOME", root.join("home"))
         .env("XDG_CONFIG_HOME", root.join("xdg"))
+        .env("USERPROFILE", root.join("home"))
+        .env("APPDATA", root.join("xdg"))
         .args(args)
         .output()
         .expect("binary should run")

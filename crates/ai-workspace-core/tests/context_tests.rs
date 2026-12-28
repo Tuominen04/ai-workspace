@@ -161,8 +161,40 @@ fn context_snapshot_as_system_prompt_wraps_assembled_content() {
 }
 
 #[test]
-fn context_snapshot_uses_relevance_to_include_a_topic_file_that_fixed_order_would_exclude() {
-    let paths = test_paths("relevance-override");
+fn relevance_orders_notes_within_a_tier() {
+    let paths = test_paths("relevance-within-tier");
+    paths
+        .ensure_layout()
+        .expect("workspace layout should be created for test");
+
+    let base_dir = paths.base.join("Common");
+    fs::create_dir_all(&base_dir).expect("base directory should be created");
+    // "a-" sorts first by name; relevance must still put the Ollama note ahead of it.
+    fs::write(
+        base_dir.join("a-generic.md"),
+        "# Generic\nNothing topic-specific here.",
+    )
+    .expect("base markdown should be written");
+    fs::write(
+        base_dir.join("ollama-setup.md"),
+        "# Ollama Setup\nOllama runtime installation notes.",
+    )
+    .expect("base markdown should be written");
+
+    let snapshot = build_context_snapshot(&paths, None, Some("ollama"))
+        .expect("context snapshot should build");
+    assert!(
+        snapshot.base_files[0].ends_with("ollama-setup.md"),
+        "the relevant Base note should come first, got: {:?}",
+        snapshot.base_files
+    );
+
+    let _ = fs::remove_dir_all(&paths.root);
+}
+
+#[test]
+fn the_projects_readme_and_knowledge_come_before_base_however_relevant() {
+    let paths = test_paths("project-first");
     paths
         .ensure_layout()
         .expect("workspace layout should be created for test");
@@ -171,42 +203,86 @@ fn context_snapshot_uses_relevance_to_include_a_topic_file_that_fixed_order_woul
     fs::create_dir_all(&base_dir).expect("base directory should be created");
     fs::write(
         base_dir.join("ollama-setup.md"),
-        "# Ollama Setup\nOllama runtime installation notes.",
+        "# Ollama Setup\nOllama Ollama Ollama runtime installation notes.",
     )
     .expect("base markdown should be written");
 
     let config = WorkspaceConfig::default_for_paths(&paths);
-    create_project(&paths, &config, "Relevance Demo", None).expect("project should be created");
+    create_project(&paths, &config, "Tier Demo", Some("A project"))
+        .expect("project should be created");
     let (project, _) =
-        inspect_project(&paths, &config, "Relevance Demo").expect("project should be inspectable");
-
-    let project_knowledge_dir = project.path.join("Knowledge");
-    fs::create_dir_all(&project_knowledge_dir)
-        .expect("project knowledge directory should be created");
+        inspect_project(&paths, &config, "Tier Demo").expect("project should be inspectable");
+    let knowledge = project.path.join("Knowledge");
+    fs::create_dir_all(&knowledge).expect("knowledge directory should be created");
     for index in 0..8 {
-        let file_name = format!("project-{index}.md");
         fs::write(
-            project_knowledge_dir.join(file_name),
+            knowledge.join(format!("project-{index}.md")),
             "# Generic project note\nNothing topic-specific here.",
         )
         .expect("project markdown should be written");
     }
+    fs::write(project.path.join("Resources").join("extra.md"), "# Extra")
+        .expect("resource markdown should be written");
 
-    // Under v0.4's fixed priority order, these 8 generic project files alone
-    // already fill the cap, so the relevant base file would never be
-    // selected. Relevance mode should surface it anyway.
+    // The default budget takes 8 sources: the README, then 7 Knowledge notes, before any Base
+    // note, however well it matches the question.
     let snapshot = build_context_snapshot(&paths, Some(&project), Some("ollama"))
         .expect("context snapshot should build");
-
     assert!(
-        snapshot
-            .base_files
-            .iter()
-            .any(|path| path.ends_with("ollama-setup.md")),
-        "the topic-relevant base file should be included when ranked by relevance, got: {:?}",
+        snapshot.base_files.is_empty(),
+        "Base comes after the project: {:?}",
         snapshot.base_files
     );
-    assert!(snapshot.source_count <= ai_workspace_core::context::DEFAULT_MAX_CONTEXT_SOURCES);
+    assert!(
+        snapshot
+            .project_files
+            .iter()
+            .any(|path| path.ends_with("README.md")),
+        "the README is included: {:?}",
+        snapshot.project_files
+    );
+    assert!(
+        !snapshot
+            .project_files
+            .iter()
+            .any(|path| path.ends_with("extra.md")),
+        "Knowledge comes before the rest of the project: {:?}",
+        snapshot.project_files
+    );
+
+    let _ = fs::remove_dir_all(&paths.root);
+}
+
+#[test]
+fn session_notes_come_before_base_and_base_fills_what_is_left() {
+    let paths = test_paths("session-before-base");
+    paths
+        .ensure_layout()
+        .expect("workspace layout should be created for test");
+
+    let base_dir = paths.base.join("Common");
+    fs::create_dir_all(&base_dir).expect("base directory should be created");
+    fs::write(base_dir.join("base.md"), "# Base\nrouter router router")
+        .expect("base markdown should be written");
+
+    let config = WorkspaceConfig::default_for_paths(&paths);
+    create_project(&paths, &config, "Session Demo", None).expect("project should be created");
+    let (project, _) =
+        inspect_project(&paths, &config, "Session Demo").expect("project should be inspectable");
+    fs::write(
+        project.path.join("Session").join("note.md"),
+        "# Earlier session",
+    )
+    .expect("session markdown should be written");
+
+    let snapshot = build_context_snapshot(&paths, Some(&project), Some("router"))
+        .expect("context snapshot should build");
+    let content = &snapshot.assembled_content;
+    let session_at = content
+        .find("Earlier session")
+        .expect("session note included");
+    let base_at = content.find("router router").expect("base note included");
+    assert!(session_at < base_at, "session notes come before Base");
 
     let _ = fs::remove_dir_all(&paths.root);
 }

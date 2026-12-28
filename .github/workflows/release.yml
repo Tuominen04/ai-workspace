@@ -1,7 +1,8 @@
 name: Release
 
-# Pushing a version tag builds the Linux packages (the desktop app, installed as the
-# `ai-workspace` command; ADR-0010) and opens a draft release with it. Nothing
+# Pushing a version tag builds the packages (the desktop app, installed as the
+# `ai-workspace` command; ADR-0010): the three Linux files and the Windows setup .exe
+# (ADR-0020), and opens a draft release with them. Nothing
 # is published until the maintainer reads the draft and presses Publish.
 #
 # See docs/release.md for the procedure and specs/007-release-packaging/ for the design.
@@ -53,7 +54,8 @@ jobs:
             || { echo "::error::Cargo.toml says $found, the tag says $version"; exit 1; }
 
   # The same build and smoke tests that pull requests touching the packaging run
-  # (packages.yml): the .rpm, the .deb and the AppImage, uploaded as the `packages` artifact.
+  # (packages.yml): the .rpm, the .deb, the AppImage and the setup .exe, with SHA256SUMS,
+  # uploaded as the `packages` artifact.
   build:
     needs: checks
     permissions:
@@ -97,6 +99,7 @@ jobs:
             dist-release/*.rpm
             dist-release/*.deb
             dist-release/*.AppImage
+            dist-release/*.exe
 
       - name: Attach the signed provenance
         env:

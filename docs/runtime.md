@@ -1,10 +1,17 @@
-TODO:
+# Runtime
 
-Esim:
+How the app reaches the model: Ollama on `127.0.0.1:11434`, the only runtime so far. The code
+is `RuntimeManager` in `crates/ai-workspace-core/src/runtime.rs`; nothing else in the app
+talks to Ollama. Supporting other runtimes, such as llama.cpp, is planned for v1.3
+([ROADMAP.md](../ROADMAP.md)); how the core stays independent of the runtime is in
+[ARCHITECTURE.md](../ARCHITECTURE.md), "Runtime Abstraction".
 
-Miten Ollama käynnistetään?
-Miten tarkistetaan, onko se jo käynnissä?
-Miten vaihdetaan myöhemmin toiseen runtimeen?
+## Is Ollama already running?
+
+When a session opens, the app sends `GET /api/version` to `127.0.0.1:11434`. If anything
+answers, the app uses it and never starts or stops it: the Ollama service, the Windows tray
+app, or a container you started yourself. Only when nothing answers does the app start Ollama,
+as below, and then it stops what it started when the session ends.
 
 ## Starting Ollama (ADR-0016)
 
@@ -30,6 +37,17 @@ anything. An open port is not enough: rootless Podman opens the published port a
 container starts, before Ollama inside listens, and a request then is reset. Something that
 already holds the port gets the same wait, so a container still starting up is used once it
 answers.
+
+An Ollama the app starts gets `OLLAMA_NO_CLOUD=1` (in the container too), so it does not
+contact `ollama.com` on its own (ADR-0019). An Ollama that was already running keeps its own
+settings; the [user guide](user-guide.md#privacy) says how to set the variable for it.
+
+## On Windows (ADR-0020)
+
+- `ollama serve` is started without a console window, inside a job object, so the model
+  runners Ollama starts stop with it when the session ends or the app quits.
+- `runtime = "podman"` is refused with an error that says so: Podman needs a virtual machine
+  on Windows, and the app does not manage one.
 
 ## A model's own instructions (ADR-0012)
 

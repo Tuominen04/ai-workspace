@@ -13,6 +13,11 @@ active_root: string, root_source: string,
  */
 config_file: string, 
 /**
+ * The per-user settings file where a chosen workspace folder is remembered:
+ * `~/.config/ai-workspace/config.toml`, or `%APPDATA%\ai-workspace\config.toml` on Windows.
+ */
+settings_file: string, 
+/**
  * The model used by projects that name none.
  */
 default_model: string, 

@@ -73,9 +73,12 @@ fn permission_grant_is_idempotent_for_same_path() {
     let (project, _) =
         inspect_project(&paths, &config, "Perm Demo").expect("project should be inspectable");
 
+    // A folder that exists on every system (`/tmp` on Linux, `%TEMP%` on Windows).
+    let temp = std::env::temp_dir();
+    let temp = temp.to_str().expect("the temp folder's path is UTF-8");
     let first =
-        grant_temporary_permission(&paths, &project, "/tmp").expect("first grant should succeed");
-    let second = grant_temporary_permission(&paths, &project, "/tmp")
+        grant_temporary_permission(&paths, &project, temp).expect("first grant should succeed");
+    let second = grant_temporary_permission(&paths, &project, temp)
         .expect("duplicate grant should succeed idempotently");
 
     assert!(first.created);

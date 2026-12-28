@@ -501,6 +501,11 @@ non-streaming choice.
   that ends without `done`, fails the request; the half-written text is
   discarded and the message is dropped from the history, as before, so the
   person can retry it.
+- **The wait for each piece is the HTTP client's per-read timeout.** Since the
+  move to ureq 3 (issue #63) it is `timeout_per_read` (added in ureq 3.5),
+  which restarts with every read from the connection; ureq 3's body timeout
+  covers the whole answer and is left unset. A stalled stream fails with
+  "Ollama sent nothing for 300 seconds".
 
 Reason
 
@@ -746,6 +751,192 @@ Reason
 The app promises to connect to nothing but Ollama on this computer, and to start no hidden
 service. An Ollama it starts that reaches the internet on its own breaks that promise in the
 app's name. Cloud models would also send a chat off the computer, which the app never offers.
+
+Status
+
+Accepted
+
+---
+
+## ADR-0020
+
+Windows (spec `specs/012-windows/`). Decided with the maintainer, following ADR-0017's "Windows and
+macOS follow with their own decisions".
+
+1. **One Windows file per release.** An NSIS setup `ai-workspace-<version>-x64-setup.exe`, built
+   by Tauri's bundler from the same tag as the Linux files. It installs per user, without
+   administrator rights, and downloads nothing (WebView2 is not fetched; Windows 11 has it). No
+   MSI, Microsoft Store or winget for now.
+2. **Unsigned for now.** No code-signing certificate: SmartScreen warns on first run, and the
+   README explains it. `SHA256SUMS` and the signed build provenance cover the file as they cover
+   the Linux ones. Signing can come later with its own decision.
+3. **Supported: Windows 11 on x64.** The maintainer tests on Windows 11. Windows 10 (out of
+   Microsoft's support) and ARM64 are not supported.
+4. **Ollama for Windows only.** The runtime uses an Ollama that already answers (normally the
+   tray app), else starts `ollama serve` itself with `OLLAMA_NO_CLOUD=1` (ADR-0019), without a
+   console window, and stops it with every process it started. `runtime = "podman"` is not
+   supported on Windows, because Podman needs a virtual machine there: starting a session says
+   so. It is not a validation issue, since the same workspace is valid on Linux.
+5. **One app, one format.** The workspace format (ADR-0016) does not change. The only
+   differences are where the home and per-user settings folders are (`%USERPROFILE%`,
+   `%APPDATA%`), kept in the `platform` module of `paths.rs` (ADR-0008), and that paths are shown
+   without Windows' `\\?\` prefix.
+6. **Tested like Linux.** CI builds and tests the core, the CLI and the desktop app on Windows;
+   the release workflow smoke-tests the installer; the release tests (ADR-0018) are ported to
+   Windows and run on the maintainer's Windows 11 machine before each release.
+
+Reason
+
+Windows is where most desktop users are. A per-user installer without administrator rights
+matches how the Linux AppImage and packages leave the system alone. Skipping Podman keeps the
+app from managing a virtual machine, a hidden background service the project avoids. Ollama
+for Windows uses the graphics card by itself. Signing costs money and a secret in the release
+workflow, for a warning the documentation can explain.
+
+Status
+
+Accepted
+
+---
+
+## ADR-0021
+
+The default workspace folder is `~/AI-Workspace`. Decided with the maintainer.
+
+1. **New default.** With no `AI_WORKSPACE_HOME` and no saved folder, the workspace is
+   `~/AI-Workspace` (on Windows `%USERPROFILE%\AI-Workspace`, ADR-0020) instead of `~/AI`
+   (ADR-0007). The order of the choices does not change: the variable, then the saved folder,
+   then the default.
+2. **No fallback and no migration.** The app does not look in `~/AI`, offer to move it or save
+   it as the chosen folder. Nobody has installed the app yet, so nobody has a workspace there
+   by default.
+3. **An exception to the frozen format.** `docs/workspace-format.md` freezes the layout for 1.x
+   and named `~/AI` as the default (ADR-0016). The default is where the app looks, not part of
+   any file it writes, and with no installed users the change breaks nothing; the format of
+   every file stays as it is, and the 1.0 fixture reads unchanged.
+
+Reason
+
+`~/AI` is a short, generic name that may already be in use in a home folder for something
+else; `AI-Workspace` says what the folder is and matches the app's name.
+
+Status
+
+Accepted
+
+---
+
+## ADR-0022
+
+WebView2 makes no network requests of its own (FR-015 of spec `specs/012-windows/`). Decided with
+the maintainer after the 1.2.0 release tests on Windows 11.
+
+1. **What was found.** WebView2, the window's engine on Windows (ADR-0020), contacts Microsoft by
+   itself: at launch it fetches Edge's feature configuration (`config.edge.skype.com`), and about
+   a minute later, then repeatedly, its component updater asks `edge.microsoft.com` for updates,
+   sending component versions, system details and IDs. No workspace text was sent. The app does
+   not ask for either; they come with the engine.
+2. **Turned off with browser arguments.** The window's `additionalBrowserArgs` in
+   `desktop/src-tauri/tauri.conf.json` passes `--disable-background-networking` (the
+   configuration request) and `--disable-component-update` (the updater). Setting it replaces
+   the arguments Tauri passes by default, so it repeats them:
+   `--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection` and
+   `--autoplay-policy=no-user-gesture-required`. The setting has an effect only on Windows;
+   WebKitGTK on Linux ignores it.
+3. **Name lookups refused as a backstop.** `--host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE
+   localhost, EXCLUDE *.localhost"` makes every host name except `localhost` and `*.localhost`
+   fail to resolve in the webview, so a request a future WebView2 adds cannot reach a named
+   host. The interface needs no other host: its pages are served by Tauri under
+   `tauri.localhost`, its calls to the shell go to `ipc.localhost`, and Ollama is reached from
+   Rust, not from the webview. It does not stop a connection made straight to an IP address.
+4. **A test keeps them.** A shell test fails if the configuration loses any of these arguments.
+   The release tests on Windows (ADR-0018) check the result: they must see no outside
+   connection, also in their idle check, which starts the app without WebDriver's switches and
+   leaves it alone for 90 seconds (spec 011, FR-011).
+
+Reason
+
+FR-015 says the app adds no network connection, telemetry or update check on Windows. The
+engine's own requests break that even though the app's code makes none. The cost is that the
+app's WebView2 profile no longer receives component updates, among them certificate revocation
+lists; the app loads only its own local content, so it has no use for them. WebView2 itself is
+still updated by Windows. Microsoft may change these switches between versions, which the
+release tests would show.
+
+Status
+
+Accepted
+
+---
+
+## ADR-0023
+
+Context that fits (spec `specs/013-context-fit/`). Amends point 4 of ADR-0012. Decided with the
+maintainer after replies from a large model stopped halfway and the project's own notes were
+missing from the context.
+
+1. **The app chooses the window and tells Ollama.** A chat session's window is the project's
+   `context_window` in `project.toml`, else the model's Modelfile `num_ctx`, else 32768 tokens;
+   at least 2048, and never more than the model's maximum, which `/api/show` reports as
+   `<arch>.context_length` in `model_info`. Every chat request and note draft sends it as
+   `options.num_ctx`. Before this the app sent no window, so Ollama used its own default (4k
+   tokens below 24 GiB of VRAM), while the app budgeted 12,000 bytes and the prompt and reply
+   did not fit. If Ollama cannot describe the model, the session keeps the fixed budget and sends
+   no window, as before.
+2. **A cut-off reply says so.** A reply that ends because the window is full (`done_reason`
+   `length`) keeps its text and is marked; both front ends show a note under it.
+3. **The project before Base.** The context is filled in tiers: the project's README, then
+   `Knowledge/`, the rest of the project, its `Session/` notes, Base, then granted files.
+   Keyword relevance orders notes within a tier only.
+4. **Base can be narrowed per project.** `base_exclude` in `project.toml` lists folders or
+   files under `Base/` that a project's context and search leave out (ADR-0014's single
+   definition of what may be read applies it). **Manage…** on the Overview tab shows Base as a
+   tree of folders and notes to choose from.
+5. **Format.** `context_window` and `base_exclude` are new optional keys with defaults; 1.0
+   workspaces read unchanged (ADR-0016), and older apps ignore them.
+
+Reason
+
+The fixed 12,000-byte budget was larger than the window Ollama actually used, so a long prompt
+pushed the reply out; Ollama silently dropped the start of the prompt, where the context sits.
+A larger window costs memory, so 32k is the default rather than the model's full window, and a
+project can lower or raise it. The runtime abstraction in v1.3 keeps the same idea: a window
+chosen by the app and passed to whichever runtime runs the model (for llama.cpp, `--ctx-size`).
+
+Status
+
+Accepted
+
+---
+
+## ADR-0024
+
+Math in chat replies is typeset with KaTeX, bundled in the app. Decided with the maintainer after
+a model's reply showed `A $\rightarrow$ B` as raw text.
+
+1. **remark-math, rehype-katex and KaTeX.** The interface already renders replies with
+   react-markdown; remark-math reads `$…$` (inline) and `$$…$$` (a block), and rehype-katex
+   typesets them with KaTeX. KaTeX's stylesheet and fonts are imported from the package, so
+   Vite puts them in the app bundle: no CDN, no request leaves the computer, and the window's
+   CSP (`default-src 'self'`) already allows them. `katex` is a direct dependency, and an npm
+   `overrides` entry makes rehype-katex and remark-math use that same copy.
+2. **Dollar amounts stay text.** remark-math pairs any two single dollars, so "costs $5 and
+   $10" would become a formula. A small remark plugin (`desktop/src/components/mathGuard.ts`)
+   follows Pandoc's rule and turns single-dollar math back into text when there is a space just
+   inside a dollar or a digit right after the closing one. `$$…$$` is always math.
+3. **Nothing new can leave or fail.** KaTeX keeps its default `trust: false`, so `\href`,
+   `\url` and `\includegraphics` are not rendered and math cannot add a link or load an image
+   (the rule for Markdown links and images stays). LaTeX KaTeX cannot read is shown as written,
+   in the text colour, instead of failing the reply (`throwOnError: false`).
+
+Reason
+
+Models write LaTeX for arrows, formulas and units, and raw `$\rightarrow$` is hard to read.
+KaTeX is the smallest renderer that covers real LaTeX (fractions, sums, matrices) and works with
+react-markdown; it renders to HTML and CSS with no scripts at view time. The cost is about
+80 kB more gzipped JavaScript and about 1 MB of fonts in the package, small next to the rest of
+the app. A table that only replaced common commands with Unicode would have needed no
+dependency but would not handle anything beyond single symbols.
 
 Status
 

@@ -102,7 +102,7 @@ pub fn render_session_summary(summary: &SessionSummary<'_>) {
             outln!("  - {}", file.display());
         }
     }
-    outln!("AI access policy: read-only base scope (~/AI/Base)");
+    outln!("AI access policy: read-only base scope (~/AI-Workspace/Base)");
 
     if !context.base_files.is_empty() {
         outln!("Base context:");
@@ -174,8 +174,11 @@ pub fn prompt_for_chat_message() -> Result<Option<String>> {
     }
 }
 
-pub fn render_ai_response(content: &str) {
+pub fn render_ai_response(content: &str, cut_off: bool) {
     outln!("[AI] {content}");
+    if cut_off {
+        outln!("[The reply was cut off: the model's context window was full.]");
+    }
     outln!();
 }
 

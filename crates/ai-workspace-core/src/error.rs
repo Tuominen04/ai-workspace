@@ -12,6 +12,8 @@ pub enum GatedOperation {
     ProjectCreate,
     ProjectShow,
     ProjectSetModel,
+    ProjectSetBaseExclude,
+    ProjectSetDescription,
     ProjectClone,
     ProjectRename,
     PermissionGrant,
@@ -27,6 +29,8 @@ impl GatedOperation {
             Self::ProjectCreate => "project create",
             Self::ProjectShow => "project show",
             Self::ProjectSetModel => "project set-model",
+            Self::ProjectSetBaseExclude => "project base-exclude",
+            Self::ProjectSetDescription => "project set-description",
             Self::ProjectClone => "project clone",
             Self::ProjectRename => "project rename",
             Self::PermissionGrant => "permission grant",
@@ -81,6 +85,9 @@ pub enum AppError {
     },
     /// Nothing answers on Ollama's port any more (it was stopped during the session).
     RuntimeNotAnswering,
+    /// `runtime = "podman"` on a system where the app does not run Ollama in Podman: Windows,
+    /// where Podman needs a virtual machine (ADR-0020).
+    PodmanNotSupported,
 }
 
 impl fmt::Display for AppError {
@@ -115,8 +122,9 @@ impl fmt::Display for AppError {
             Self::AlreadyExists(path) => write!(f, "Already exists: {}", path.display()),
             Self::TrashUnavailable { path, reason } => write!(
                 f,
-                "cannot move {} to the Trash: {reason}; nothing was deleted",
-                path.display()
+                "cannot move {} to the {}: {reason}; nothing was deleted",
+                path.display(),
+                crate::paths::TRASH_NAME
             ),
             Self::ValidationGateBlocked { operation, .. } => write!(
                 f,
@@ -134,6 +142,9 @@ impl fmt::Display for AppError {
             }
             Self::MissingProjectContext => f.write_str(
                 "this needs a project; name one, or keep only one project in the workspace",
+            ),
+            Self::PodmanNotSupported => f.write_str(
+                "Ollama in Podman (runtime = \"podman\" in Config/workspace.toml) is not supported on Windows; set runtime = \"ollama\" there to use Ollama for Windows",
             ),
             Self::RuntimeNotAnswering => f.write_str(
                 "Ollama stopped answering on 127.0.0.1:11434 (it may have been stopped); end the session and start it again, which starts Ollama when needed",

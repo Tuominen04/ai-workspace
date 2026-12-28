@@ -6,7 +6,8 @@
 use ai_workspace_core::Engine;
 use ai_workspace_core::paths::{RootSource, WorkspacePaths};
 use aiw_desktop::commands::{self, OpenSession};
-use aiw_desktop::dto::{Fix, FixAction, Severity};
+use aiw_desktop::dto::{Fix, FixAction, Platform, Severity};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn test_engine(name: &str) -> Engine {
@@ -31,6 +32,13 @@ fn status_lists_projects_and_says_where_the_root_came_from() {
     assert_eq!(status.root_source, "environment variable AI_WORKSPACE_HOME");
     assert_eq!(status.projects.len(), 1);
     assert_eq!(status.projects[0].name, "router");
+    // The interface names the system's own places from this (spec 012).
+    let expected = if cfg!(windows) {
+        Platform::Windows
+    } else {
+        Platform::Linux
+    };
+    assert_eq!(status.platform, expected);
 
     let details = commands::project_details(&engine, "router").expect("details should load");
     assert_eq!(details.description, "Firewall notes");
@@ -54,6 +62,12 @@ fn configuration_is_read_and_a_missing_file_is_reported() {
         ["Knowledge", "Specs", "Resources", "Session"]
     );
     assert!(settings.config_file.ends_with("workspace.toml"));
+    // Where a chosen folder is remembered, as the core finds it on this system.
+    assert!(
+        settings.settings_file.ends_with("config.toml"),
+        "{}",
+        settings.settings_file
+    );
     assert_eq!(settings.runtime, "the installed ollama command");
 
     std::fs::remove_file(engine.paths().workspace_config_file())
@@ -219,6 +233,46 @@ fn a_projects_model_is_set_and_cleared_from_the_app() {
 }
 
 #[test]
+fn base_notes_are_left_out_and_back_in_from_the_app() {
+    let engine = test_engine("base-exclude");
+    commands::init(&engine).expect("init should succeed");
+    commands::create_project(&engine, "Security", None).expect("project should be created");
+
+    std::fs::write(engine.paths().base.join("Fedora").join("dnf.md"), "# dnf\n").expect("note");
+    let files = commands::base_files(&engine).expect("files");
+    assert!(files.contains(&"Fedora/dnf.md".to_string()), "{files:?}");
+    let set =
+        commands::set_base_exclusions(&engine, "security", &["Fedora".to_string()]).expect("set");
+    assert_eq!(set.base_exclude, ["Fedora"]);
+    let cleared = commands::set_base_exclusions(&engine, "security", &[]).expect("clear");
+    assert!(cleared.base_exclude.is_empty());
+    commands::set_base_exclusions(&engine, "security", &["../Projects".to_string()])
+        .expect_err("outside Base is refused");
+
+    let _ = std::fs::remove_dir_all(&engine.paths().root);
+}
+
+#[test]
+fn the_description_is_changed_and_the_list_shows_display_names() {
+    let engine = test_engine("description");
+    commands::init(&engine).expect("init should succeed");
+    commands::create_project(&engine, "Home Lab", Some("Old")).expect("project should be created");
+
+    let changed =
+        commands::set_project_description(&engine, "home-lab", "Switches and VLANs").expect("set");
+    assert_eq!(changed.description, "Switches and VLANs");
+    let status = commands::status(&engine).expect("status");
+    let listed = status
+        .projects
+        .iter()
+        .find(|p| p.name == "home-lab")
+        .expect("listed");
+    assert_eq!(listed.display_name, "Home Lab");
+
+    let _ = std::fs::remove_dir_all(&engine.paths().root);
+}
+
+#[test]
 fn notes_are_saved_on_request_and_drafting_needs_a_session() {
     let engine = test_engine("notes");
     commands::init(&engine).expect("init should succeed");
@@ -247,7 +301,7 @@ fn archive_and_restore_move_a_project_and_status_lists_it() {
     let open = OpenSession::default();
 
     let moved = commands::archive(&engine, &open, "router").expect("archive should succeed");
-    assert!(moved.path.ends_with("Archive/router"));
+    assert!(Path::new(&moved.path).ends_with(Path::new("Archive").join("router")));
     assert!(moved.session_closed.is_none(), "no session was open");
     let status = commands::status(&engine).expect("status should succeed");
     assert!(status.projects.is_empty());

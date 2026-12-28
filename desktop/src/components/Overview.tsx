@@ -1,9 +1,19 @@
 import { useCallback, useState, type FormEvent } from "react";
 
-import { engine, type ProjectDetails, type ProjectMoved, type WorkspaceStatus } from "../lib/engine";
+import {
+  engine,
+  type Platform,
+  type ProjectDetails,
+  type ProjectMoved,
+  type ProjectRenamed,
+  type WorkspaceStatus,
+} from "../lib/engine";
 import { failureOf, type FailureInfo } from "../lib/failure";
 import { useLoad } from "../lib/useLoad";
-import { counted, dateText } from "../lib/words";
+import { modelPlaces, trashWords } from "../lib/system";
+import { counted, dateText, renameHint } from "../lib/words";
+import { BaseDialog } from "./BaseDialog";
+import { InlineText } from "./InlineText";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
 
@@ -16,7 +26,8 @@ type Props = {
   onRestored: (moved: ProjectMoved) => void;
   onCloned: (clone: ProjectDetails) => void;
   onDelete: (name: string, archived: boolean) => void;
-  onRename: (name: string) => void;
+  /** A project was renamed in place. */
+  onRenamed: (renamed: ProjectRenamed) => void;
   /** After Initialize turned the folder into a workspace. */
   onInitialized?: () => void;
 };
@@ -30,7 +41,7 @@ export function Overview({
   onRestored,
   onCloned,
   onDelete,
-  onRename,
+  onRenamed,
   onInitialized = () => {},
 }: Props) {
   if (archived !== null) {
@@ -39,6 +50,7 @@ export function Overview({
       <ArchivedOverview
         key={archived}
         name={archived}
+        title={summary?.display_name ?? archived}
         path={summary?.path ?? ""}
         onRestored={onRestored}
         onDelete={() => onDelete(archived, true)}
@@ -92,10 +104,11 @@ export function Overview({
     <ProjectOverview
       key={project}
       name={project}
+      platform={status.platform}
       onArchived={onArchived}
       onCloned={onCloned}
       onDelete={() => onDelete(project, false)}
-      onRename={() => onRename(project)}
+      onRenamed={onRenamed}
     />
   );
 }
@@ -122,11 +135,14 @@ function useProjectAction<T>(run: () => Promise<T>, done: (result: T) => void) {
 /** An archived project: read-only, with Restore (ADR-0015). */
 function ArchivedOverview({
   name,
+  title,
   path,
   onRestored,
   onDelete,
 }: {
   name: string;
+  /** The name it is shown by. */
+  title: string;
   path: string;
   onRestored: (moved: ProjectMoved) => void;
   onDelete: () => void;
@@ -135,13 +151,13 @@ function ArchivedOverview({
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>{name}</h2>
+        <h2>{title}</h2>
         <div className="row">
           <button type="button" onClick={() => void restore.act()} disabled={restore.busy}>
             {restore.busy ? "Restoring…" : "Restore"}
           </button>
           <button type="button" className="quiet danger" onClick={onDelete}>
-            Delete…
+            Delete
           </button>
         </div>
       </div>
@@ -161,17 +177,21 @@ function ArchivedOverview({
 
 function ProjectOverview({
   name,
+  platform,
   onArchived,
   onCloned,
   onDelete,
-  onRename,
+  onRenamed,
 }: {
   name: string;
+  platform: Platform;
   onArchived: (moved: ProjectMoved) => void;
   onCloned: (clone: ProjectDetails) => void;
   onDelete: () => void;
-  onRename: () => void;
+  onRenamed: (renamed: ProjectRenamed) => void;
 }) {
+  const [editingName, setEditingName] = useState(false);
+  const [editingDescription, setEditingDescription] = useState(false);
   const archive = useProjectAction(() => engine.project.archive(name), onArchived);
   const clone = useProjectAction(() => engine.project.clone(name), onCloned);
   const [details, reload] = useLoad(() => engine.project.show(name), name);
@@ -190,8 +210,8 @@ function ProjectOverview({
       >
         {archive.busy ? "Archiving…" : "Archive"}
       </button>
-      <button type="button" className="quiet danger" onClick={onDelete} title="Move it to the Trash">
-        Delete…
+      <button type="button" className="quiet danger" onClick={onDelete} title={`Move it to the ${trashWords(platform).name}`}>
+        Delete
       </button>
     </>
   );
@@ -213,10 +233,23 @@ function ProjectOverview({
   return (
     <section className="panel">
       <div className="panel-head">
-        <h2>{p.display_name}</h2>
+        <InlineText
+            heading
+            value={p.display_name}
+            label="Project name"
+            editing={editingName}
+            setEditing={setEditingName}
+            hint={(draft) => renameHint(p.name, draft)}
+            onSave={async (next) => onRenamed(await engine.project.rename(name, next))}
+          />
         <div className="row">
-          <button type="button" className="quiet" onClick={onRename} title="Change its name and folder">
-            Rename…
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => setEditingName(true)}
+            title="Change its name and folder"
+          >
+            Rename
           </button>
           <button
             type="button"
@@ -236,13 +269,30 @@ function ProjectOverview({
       {clone.failure && (
         <Failure message={clone.failure.message} kind={clone.failure.kind} onDismiss={clone.dismiss} />
       )}
-      <p className="description">{p.description || <span className="muted">No description.</span>}</p>
+      <div className="description">
+        <InlineText
+          value={p.description}
+          label="Description"
+          multiline
+          shown={p.description || <span className="muted">No description.</span>}
+          editing={editingDescription}
+          setEditing={setEditingDescription}
+          onSave={async (next) => {
+            await engine.project.setDescription(name, next);
+            reload();
+          }}
+        />
+      </div>
       <dl className="facts">
         <dt>Folder</dt>
         <dd className="path">{p.path}</dd>
         <dt>Model</dt>
         <dd>
-          <ModelSetting project={p.name} model={p.model} onChanged={reload} />
+          <ModelSetting project={p.name} model={p.model} platform={platform} onChanged={reload} />
+        </dd>
+        <dt>Base</dt>
+        <dd>
+          <BaseSetting project={p.name} excluded={p.base_exclude} onChanged={reload} />
         </dd>
         <dt>Created</dt>
         <dd>{dateText(p.created_at)}</dd>
@@ -260,16 +310,64 @@ function ProjectOverview({
 }
 
 /**
+ * Which Base notes the project's chats and search read (ADR-0023): a one-line summary, and
+ * Manage… to choose them in a dialog.
+ */
+function BaseSetting({
+  project,
+  excluded,
+  onChanged,
+}: {
+  project: string;
+  excluded: string[];
+  onChanged: () => void;
+}) {
+  const [managing, setManaging] = useState(false);
+  const close = useCallback(() => setManaging(false), []);
+  const saved = useCallback(() => {
+    setManaging(false);
+    onChanged();
+  }, [onChanged]);
+  const shown = excluded.slice(0, 3).join(", ");
+  const more = excluded.length > 3 ? ` and ${excluded.length - 3} more` : "";
+  return (
+    <span className="row">
+      {excluded.length === 0 ? (
+        <span>all of Base</span>
+      ) : (
+        <span title={excluded.join("\n")}>
+          all of Base except {shown}
+          {more}
+        </span>
+      )}
+      <button type="button" className="quiet small-button" onClick={() => setManaging(true)}>
+        Manage…
+      </button>
+      {managing && (
+        <BaseDialog
+          project={project}
+          excluded={excluded}
+          onSaved={saved}
+          onCancel={close}
+        />
+      )}
+    </span>
+  );
+}
+
+/**
  * The project's model: shown, and changeable. Installed Ollama models are offered as
  * suggestions; any name can be typed. Clearing returns to the workspace default.
  */
 function ModelSetting({
   project,
   model,
+  platform,
   onChanged,
 }: {
   project: string;
   model: string | null;
+  platform: Platform;
   onChanged: () => void;
 }) {
   const [editing, setEditing] = useState(false);
@@ -366,7 +464,7 @@ function ModelSetting({
           </button>
         )}
       </p>
-      {installed.length === 0 && whereModels && <WhereModels />}
+      {installed.length === 0 && whereModels && <WhereModels platform={platform} />}
       {failure && <Failure message={failure.message} kind={failure.kind} />}
     </form>
   );
@@ -374,33 +472,26 @@ function ModelSetting({
 
 /**
  * Why the list of models can be empty: each Ollama keeps its own models, and only the one
- * running now is asked.
+ * running now is asked. Where they are depends on the system (spec 012).
  */
-function WhereModels() {
+function WhereModels({ platform }: { platform: Platform }) {
+  const { places, useThem } = modelPlaces(platform);
   return (
     <div className="help-text" role="note" aria-label="Where your models are">
       <p>
         Each Ollama keeps its own models, and this list shows only those of the Ollama running
-        now. Nothing runs until a chat session starts one, unless Ollama runs as a service.
+        now. Nothing runs until a chat session starts one, unless Ollama is already running.
       </p>
       <ul>
-        <li>
-          Ollama&apos;s installer runs it as a <strong>system service</strong>, with models in{" "}
-          <code>/usr/share/ollama/.ollama/models</code>.
-        </li>
-        <li>
-          When nothing is running, AI Workspace <strong>starts Ollama as you</strong>, with
-          models in <code>~/.ollama/models</code>.
-        </li>
-        <li>
-          <strong>Ollama in Podman</strong> keeps its own, in the{" "}
-          <code>ai-workspace-ollama</code> volume.
-        </li>
+        {places.map((place) => (
+          <li key={place.where}>
+            {place.who}: <code>{place.where}</code>.
+          </li>
+        ))}
       </ul>
       <p>
-        To use the models you downloaded through the service, start it (
-        <code>sudo systemctl start ollama</code>) and start the chat session again. Or download a
-        model into the Ollama that runs: <code>ollama pull &lt;model&gt;</code>.
+        {useThem} Or download a model into the Ollama that runs:{" "}
+        <code>ollama pull &lt;model&gt;</code>.
       </p>
     </div>
   );

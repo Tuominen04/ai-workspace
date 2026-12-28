@@ -10,6 +10,10 @@ export type ChatReply = { text: string,
  */
 left_out_exchanges: number, 
 /**
+ * `true` when the reply stopped mid-answer because the model's window was full.
+ */
+cut_off: boolean, 
+/**
  * The session as it is now: its context list is the one the model was given with this
  * message, so a grant made during the session shows up.
  */
