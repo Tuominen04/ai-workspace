@@ -4,8 +4,9 @@ name: Packages
 # ADR-0017, ADR-0020), and smoke-tests each one: the .rpm on Fedora, the .deb on Ubuntu 24.04
 # and Debian 13, the AppImage extracted in a bare Debian, and the Windows setup .exe installed
 # and uninstalled on a Windows runner. The release workflow calls this for a tag; on its own
-# it runs for pull requests that touch the packaging, so the packages can be downloaded from
-# the run and tried before a release. Read-only.
+# it runs for pull requests that touch the packaging, and for release pull requests (those that
+# add or change a filled-in release checklist, docs/checklist/v<version>.md), so the packages
+# can be downloaded from the run and tried before a release. Read-only.
 
 on:
   workflow_call:
@@ -16,6 +17,8 @@ on:
       - desktop/src-tauri/icons/**
       - .github/workflows/packages.yml
       - .github/workflows/release.yml
+      # A release pull request: a version bump alone touches none of the paths above.
+      - docs/checklist/v*.md
 
 permissions:
   contents: read
