@@ -109,8 +109,20 @@ jobs:
           if ($run.ExitCode -ne 0) { throw "the installer exited with $($run.ExitCode)" }
           cargo install tauri-driver --version 2.2.0 --locked
           if ($LASTEXITCODE -ne 0) { throw 'tauri-driver did not install' }
-          # The runner image's Edge WebDriver.
-          Add-Content $env:GITHUB_PATH $env:EdgeWebDriver
+          # The Edge WebDriver must match WebView2's major version, and the runner image's own
+          # follows its Edge browser, so fetch WebView2's from Microsoft.
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $version = (Get-ItemProperty $key).pv
+          $zip = Join-Path $env:RUNNER_TEMP 'edgedriver.zip'
+          curl.exe -fsSL -o $zip "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip"
+          if ($LASTEXITCODE -ne 0) { throw "no Edge WebDriver $version to download" }
+          $dir = Join-Path $env:RUNNER_TEMP 'edgedriver'
+          Expand-Archive $zip $dir
+          $signature = Get-AuthenticodeSignature (Join-Path $dir 'msedgedriver.exe')
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw 'msedgedriver.exe is not signed by Microsoft'
+          }
+          Add-Content $env:GITHUB_PATH $dir
 
       # One step: Ollama runs without its tray app, so the stopped-Ollama checks skip.
       - name: Release tests
