@@ -10,6 +10,11 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Security
+
+- A temporary grant is read only on the computer where it was made, so a copied project folder
+  cannot bring one with it. Grants made before this version show as unavailable: grant again.
+
 ### Added
 
 - Math in chat replies is typeset: LaTeX between `$…$` or `$$…$$`, such as `A $\rightarrow$ B`,
