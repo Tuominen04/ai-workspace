@@ -198,6 +198,19 @@ on Windows, and the release tests run on the maintainer's Windows 11 machine
 
 ## v1.3
 
+Context and chat (`docs/checklist/v1.3.0.md`)
+
+Chats run with a 32,768-token context window and say when a reply is cut off; the project's
+own notes reach the model before Base, and a project can leave Base folders or notes out
+(**Manage…** on its Overview). A project's name and description are edited in place, and
+projects are called by their names everywhere. Chat replies typeset LaTeX math with fonts that
+come with the app, and your own messages show bold, italic and code. The HTTP client moved to
+ureq 3.
+
+---
+
+## v1.4
+
 Runtime abstraction
 
 Support multiple runtimes. Moved after the stable release (ADR-0015): Ollama is the

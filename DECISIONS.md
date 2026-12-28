@@ -900,7 +900,7 @@ Reason
 The fixed 12,000-byte budget was larger than the window Ollama actually used, so a long prompt
 pushed the reply out; Ollama silently dropped the start of the prompt, where the context sits.
 A larger window costs memory, so 32k is the default rather than the model's full window, and a
-project can lower or raise it. The runtime abstraction in v1.3 keeps the same idea: a window
+project can lower or raise it. The runtime abstraction (now planned for v1.4) keeps the same idea: a window
 chosen by the app and passed to whichever runtime runs the model (for llama.cpp, `--ctx-size`).
 
 Status

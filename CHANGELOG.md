@@ -10,11 +10,21 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-28
+
 ### Added
 
 - Math in chat replies is typeset: LaTeX between `$…$` or `$$…$$`, such as `A $\rightarrow$ B`,
   shows as an arrow instead of raw text. Dollar amounts stay text, and the fonts come with the
   app, so nothing is downloaded.
+- A project's name and description are edited in place on its Overview: point at them for ✎,
+  or double-click. Renaming no longer opens a dialog, and works the same in the sidebar.
+- Projects are called by their names, not their folders, everywhere: the sidebar, the Chat,
+  Search and Permissions tabs and the dialogs. The sidebar shows a **⋯** menu button on hover;
+  double-clicking a name renames it. **Rename** and **Delete** lose their "…".
+- A project can leave out Base folders or single notes it doesn't need: **Manage…** next to
+  **Base** on its Overview shows Base as a tree to choose from (saved as `base_exclude` in
+  `project.toml`).
 
 ### Changed
 
@@ -36,16 +46,6 @@ bump pull request renames that section to the new version (see `docs/release.md`
 - The documentation under `docs/` is brought up to date: verifying a download covers the
   Windows setup `.exe`, the runtime and context-builder pages are finished, and two outdated
   pages (`workspace.md`, `future.md`) are removed.
-
-### Added
-
-- A project's name and description are edited in place on its Overview: point at them for ✎,
-  or double-click. Renaming no longer opens a dialog, and works the same in the sidebar.
-- Projects are called by their names, not their folders, everywhere: the sidebar, the Chat,
-  Search and Permissions tabs and the dialogs. The sidebar shows a **⋯** menu button on hover; double-clicking a name renames it. **Rename** and **Delete** lose their "…".
-- A project can leave out Base folders or single notes it doesn't need: **Manage…** next to
-  **Base** on its Overview shows Base as a tree to choose from (saved as `base_exclude` in
-  `project.toml`).
 
 ## [1.2.0] - 2026-12-07
 
@@ -182,7 +182,8 @@ The first stable release. The workspace format is frozen for every 1.x release (
 
 Versions 0.1 to 0.5 were not released; see `ROADMAP.md`.
 
-[Unreleased]: https://github.com/Tuominen04/ai-workspace/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/Tuominen04/ai-workspace/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Tuominen04/ai-workspace/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/Tuominen04/ai-workspace/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Tuominen04/ai-workspace/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Tuominen04/ai-workspace/compare/v1.0.0...v1.0.1
