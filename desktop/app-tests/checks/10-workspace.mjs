@@ -4,6 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { projectItem } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
 
 const STANDARD = ["Base", "Projects", "Cache", "Logs", join("Config", "workspace.toml")];
@@ -59,7 +60,7 @@ export const group = {
           if (Date.now() > until) throw new Error(`${folder}/project.toml was not created`);
           await new Promise((resolve) => setTimeout(resolve, 250));
         }
-        await driver.waitFor(`//nav[@aria-label='Projects']//*[normalize-space()='release-test']`);
+        await driver.waitFor(projectItem("release-test"));
       },
     },
     {

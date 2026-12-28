@@ -7,6 +7,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { WINDOWS, recycledItems, removeRecycled } from "../platform.mjs";
+import { archivedItem, projectItem } from "../support.mjs";
 import { button, sleep, tab } from "../webdriver.mjs";
 
 /** Waits until `test()` is true, or fails with `message`. */
@@ -19,13 +20,9 @@ async function until(test, message, timeout = 15_000) {
   throw new Error(message());
 }
 
-function projectItem(name) {
-  return `//nav[@aria-label='Projects']//button[normalize-space()='${name}']`;
-}
-
-function archivedItem(name) {
-  return `//nav[@aria-label='Archived projects']//button[normalize-space()='${name}']`;
-}
+// WebDriver's codes for the keys.
+const ENTER = "\uE007";
+const ESCAPE = "\uE00C";
 
 function menuItem(label) {
   return `//*[@role='menu']//*[@role='menuitem' and normalize-space()='${label}']`;
@@ -93,9 +90,8 @@ export const group = {
       async run({ driver, run }) {
         const projects = join(run.dir, "projects-workspace", "Projects");
         await driver.contextClick(projectItem("alpha-clone"));
-        await driver.click(menuItem("Rename…"));
-        await driver.type('[aria-label="New name"]', "Beta");
-        await driver.click(button("Rename"));
+        await driver.click(menuItem("Rename"));
+        await driver.typeOver('[aria-label="Project name"]', `Beta${ENTER}`);
         await until(
           () => !existsSync(join(projects, "alpha-clone")) && existsSync(join(projects, "beta")),
           () => `expected Projects/beta in place of alpha-clone; the projects are ${folders(projects).join(", ")}`,
@@ -108,19 +104,18 @@ export const group = {
       async run({ driver, run }) {
         const projects = join(run.dir, "projects-workspace", "Projects");
         await driver.contextClick(projectItem("alpha"));
-        await driver.click(menuItem("Rename…"));
-        await driver.type('[aria-label="New name"]', "Beta");
-        await driver.click(button("Rename"));
-        await driver.waitFor("//*[@role='dialog']//*[@role='alert' and contains(normalize-space(), 'Already exists')]");
+        await driver.click(menuItem("Rename"));
+        await driver.typeOver('[aria-label="Project name"]', `Beta${ENTER}`);
+        const refused = "//nav[@aria-label='Projects']//*[@role='alert' and contains(normalize-space(), 'Already exists')]";
+        await driver.waitFor(refused);
         if (!existsSync(join(projects, "alpha", "project.toml")) || !existsSync(join(projects, "beta", "project.toml"))) {
           throw new Error(`a refused rename changed the folders: the projects are ${folders(projects).join(", ")}`);
         }
-        await driver.click("//*[@role='dialog']//button[@aria-label='Dismiss']");
+        await driver.typeOver('[aria-label="Project name"]', ESCAPE);
         await until(
-          async () => (await driver.findAll("//*[@role='dialog']//*[@role='alert']")).length === 0,
-          () => "the Already exists message stayed after Dismiss",
+          async () => (await driver.findAll(refused)).length === 0,
+          () => "the Already exists message stayed after Escape",
         );
-        await driver.click("//*[@role='dialog']//button[normalize-space()='Cancel']");
       },
     },
     {
@@ -149,7 +144,7 @@ export const group = {
             const projects = join(run.dir, "projects-workspace", "Projects");
             await driver.click("//nav//*[normalize-space()='Whole workspace']").catch(() => {});
             await driver.contextClick(projectItem("beta"));
-            await driver.click(menuItem("Delete…"));
+            await driver.click(menuItem("Delete"));
             await driver.click(button("Move to Recycle Bin"));
             let found = [];
             await until(
@@ -175,7 +170,7 @@ export const group = {
             const trash = join(run.data, "Trash", "files");
             await driver.click("//nav//*[normalize-space()='Whole workspace']").catch(() => {});
             await driver.contextClick(projectItem("beta"));
-            await driver.click(menuItem("Delete…"));
+            await driver.click(menuItem("Delete"));
             await driver.click(button("Move to Trash"));
             await until(
               () => !existsSync(join(projects, "beta")) && folders(trash).some((name) => name.startsWith("beta")),

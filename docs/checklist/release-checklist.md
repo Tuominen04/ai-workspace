@@ -57,7 +57,7 @@ What the release tests cannot judge or reach.
 - [ ] **AI Workspace** is in the applications menu and opens from it.
 - [ ] The window looks right: text, colours in Light and Dark, and a chat reply's list and table.
 - [ ] Close the window with its close button during an answered chat: it asks about a session note.
-- [ ] **Delete…** a project: it is in the Files app's Trash and can be restored from there.
+- [ ] **Delete** a project: it is in the Files app's Trash and can be restored from there.
 - [ ] A copy of your real workspace (pointed to with `AI_WORKSPACE_HOME`) loads and validates, with all its projects and notes.
 - [ ] If you have a graphics card: with `[podman]` `gpu = "nvidia"` or `"amd"`, `watch podman exec ai-workspace-ollama ollama ps` shows the GPU in use.
 
@@ -101,7 +101,7 @@ With virtual machines on libvirt's default network (NAT, the host at `192.168.12
 
 - [ ] Install the `.deb` (`sudo apt install ./ai-workspace_<version>_amd64.deb`) or make the AppImage executable; **AI Workspace** opens from the menu (`.deb`) or from the file (AppImage).
 - [ ] The release tests pass with that package: `npm run app-tests -- --model qwen3:1.7b` (add `--app <the AppImage> --version <version>` for the AppImage; `--podman --stop-ollama` on VM 2). Report attached. Where the tests are not set up, do instead: no workspace and **Initialize**; a new project with a note, the model set and a chat that uses the note; a granted folder in the context list.
-- [ ] **Delete…** a test project: it lands in the desktop's Trash.
+- [ ] **Delete** a test project: it lands in the desktop's Trash.
 - [ ] Close the window during an answered chat: it asks about a session note.
 - [ ] Remove the package (`sudo apt remove ai-workspace`) or delete the AppImage: the workspace folder stays.
 
@@ -125,7 +125,7 @@ On the Windows 11 x64 machine (spec 012, ADR-0020), with Ollama for Windows and 
   Every group passes except **Ollama in Podman**, which reports itself skipped. The tray Ollama quits during the stopped-Ollama checks and is back at the end. Report: `%USERPROFILE%\ai-local\release\v<version>\run-…\report.md` (attach it).
 - [ ] The window looks right: text, colours in Light and Dark, and a chat reply's list and table.
 - [ ] Close the window with its close button during an answered chat: it asks about a session note.
-- [ ] **Delete…** a test project: it is in the Recycle Bin and can be restored from there.
+- [ ] **Delete** a test project: it is in the Recycle Bin and can be restored from there.
   Open the Recycle Bin with Win+R → `shell:RecycleBinFolder` (or type that in File Explorer's address bar):
   on a Windows that is not activated, as in a fresh virtual machine, the desktop icon cannot be turned on,
   but the Recycle Bin itself works.
