@@ -9,9 +9,6 @@ release/
 .env*
 .idea/
 
-# Specify
-.specify/feature.json
-
 # Universal
 .DS_Store
 Thumbs.db
