@@ -43,7 +43,10 @@ fn filesystem_access_stays_out_of_orchestration_and_front_ends() {
         .collect();
     files.extend(rust_files(&core.join("../../ai-workspace-cli/src")));
 
-    let found: Vec<String> = files.iter().flat_map(|path| filesystem_uses(path)).collect();
+    let found: Vec<String> = files
+        .iter()
+        .flat_map(|path| filesystem_uses(path))
+        .collect();
 
     assert!(
         found.is_empty(),
