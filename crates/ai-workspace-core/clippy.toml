@@ -1,0 +1,4 @@
+# The core never reads the terminal (see CLAUDE.md, Architecture).
+disallowed-methods = [
+    { path = "std::io::stdin", reason = "the core never reads the terminal; front ends do" },
+]

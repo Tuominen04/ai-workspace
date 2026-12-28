@@ -38,7 +38,7 @@ Menu names follow GitHub's current layout and may move.
     the bypass.
   - **Require status checks to pass**, **Require branches to be up to date**: `check`,
     `check-windows`, `desktop-shell`, `desktop-shell-windows`, `desktop-interface`,
-    `desktop-e2e` (CI), `rust`, `npm` (Audit); after the
+    `desktop-e2e`, `architecture` (CI), `rust`, `npm` (Audit); after the
     repository is public and CodeQL has run once, also `analyze (rust)` and
     `analyze (javascript-typescript)`. A documentation-only pull request still reports all of
     these: the jobs skip themselves (CI, Audit) or their steps (CodeQL) after

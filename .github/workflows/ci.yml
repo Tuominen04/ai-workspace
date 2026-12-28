@@ -50,6 +50,22 @@ jobs:
       - name: Test
         run: cargo test --locked --workspace --exclude ai-workspace-desktop
 
+  # The layering rules as their own check, so a broken one is named on the pull request.
+  # `check` runs these tests too, with the rest.
+  architecture:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - name: Architecture rules
+        run: cargo test --locked -p ai-workspace-core --test architecture_tests
+
   # The core and the CLI on Windows (spec 012, ADR-0020): lint for the Windows-only code and
   # the same tests, so the core stays portable. Format is checked once, above.
   check-windows:
