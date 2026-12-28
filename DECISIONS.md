@@ -960,6 +960,23 @@ ADR-0018. Decided with the maintainer.
 Reason
 
 Running the tests on each machine by hand is most of the work of a release.
+## ADR-0026
+
+A temporary grant counts only on the computer that made it. Decided with the maintainer.
+Narrows ADR-0014's "the session's active temporary grants".
+
+1. **Recorded per user.** Granting also writes the project folder and granted path to
+   `grants.toml` next to the per-user settings file. Revoking, ending the session and deleting
+   the project remove them.
+2. **Unrecorded grants are not read.** A grant found in a project's
+   `Session/permissions.toml` without that record is listed as `unavailable`.
+3. **Format.** `permissions.toml` is unchanged and 1.0 files still load (ADR-0016). Their
+   grants have to be given again, which for a temporary grant costs little.
+
+Reason
+
+The permission file lives in the project folder, so a folder received from someone else could
+carry grants the person never gave.
 
 Status
 

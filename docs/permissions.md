@@ -61,6 +61,14 @@ Event types:
 - `revoke`
 - `status-change`
 
+## Grants count on the computer that made them (ADR-0026)
+
+`Session/permissions.toml` is part of the project folder, so it travels when the folder is
+copied. Each grant is therefore also recorded in `grants.toml` next to the per-user settings
+file. A grant that is in the project but not in that record is listed as `unavailable` and is
+not read. Grant the path again to use it. This also applies once to grants made before this
+version, and after renaming or moving the workspace folder.
+
 ## What a grant lets the model read (ADR-0014)
 
 The default grants (Base and the selected project) and the session's active
