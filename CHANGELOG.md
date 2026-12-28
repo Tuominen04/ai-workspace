@@ -10,6 +10,11 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Security
+
+- Requests to Ollama no longer use a proxy set in the environment (`HTTP_PROXY`, `ALL_PROXY`),
+  so they stay on this computer.
+
 ### Added
 
 - Math in chat replies is typeset: LaTeX between `$…$` or `$$…$$`, such as `A $\rightarrow$ B`,
