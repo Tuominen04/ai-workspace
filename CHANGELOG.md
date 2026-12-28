@@ -47,6 +47,11 @@ bump pull request renames that section to the new version (see `docs/release.md`
   Windows setup `.exe`, the runtime and context-builder pages are finished, and two outdated
   pages (`workspace.md`, `future.md`) are removed.
 
+### Security
+
+- Requests to Ollama no longer use a proxy set in the environment (`HTTP_PROXY`, `ALL_PROXY`),
+  so they stay on this computer.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

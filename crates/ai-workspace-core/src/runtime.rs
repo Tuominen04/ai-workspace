@@ -483,6 +483,7 @@ fn stream_chat_with_wait(
     // is given up on while a long answer streams as long as it needs; nothing limits the
     // whole answer (ADR-0013).
     let agent: ureq::Agent = ureq::Agent::config_builder()
+        .proxy(None)
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_per_read(Some(piece_timeout))
         .http_status_as_error(false)
@@ -565,7 +566,8 @@ fn timed_out(error: &std::io::Error) -> bool {
 impl RuntimeManager {
     /// The models Ollama has installed (`GET /api/tags`), sorted by name.
     pub fn installed_models(&self, base_url: &str) -> Result<Vec<String>> {
-        let response = ureq::get(&format!("{base_url}/api/tags"))
+        let response = local_agent()
+            .get(&format!("{base_url}/api/tags"))
             .config()
             .timeout_global(Some(SHOW_REQUEST_TIMEOUT))
             .http_status_as_error(false)
@@ -587,7 +589,8 @@ impl RuntimeManager {
     pub fn show_model(&self, base_url: &str, model: &str) -> Result<ModelInfo> {
         let body = serde_json::to_vec(&ShowRequest { model })
             .map_err(|error| AppError::RuntimeRequestFailed(error.to_string()))?;
-        let response = ureq::post(&format!("{base_url}/api/show"))
+        let response = local_agent()
+            .post(&format!("{base_url}/api/show"))
             .header("Content-Type", "application/json")
             .config()
             .timeout_global(Some(SHOW_REQUEST_TIMEOUT))
@@ -802,9 +805,16 @@ fn is_ollama_running() -> bool {
     TcpStream::connect_timeout(&ollama_addr(), Duration::from_millis(200)).is_ok()
 }
 
+/// The agent for requests to Ollama. It never uses a proxy: `HTTP_PROXY` and the like would
+/// otherwise send requests for this computer, and the workspace text in them, to the proxy.
+fn local_agent() -> ureq::Agent {
+    ureq::Agent::config_builder().proxy(None).build().into()
+}
+
 /// Whether an Ollama at `base_url` answers an HTTP request, the only proof it is ready.
 pub fn ollama_answers_at(base_url: &str) -> bool {
-    ureq::get(&format!("{base_url}/api/version"))
+    local_agent()
+        .get(&format!("{base_url}/api/version"))
         .config()
         .timeout_global(Some(Duration::from_secs(1)))
         .build()
