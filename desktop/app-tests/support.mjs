@@ -19,9 +19,20 @@ export async function until(test, message, timeout = 15_000) {
   throw new Error(await message());
 }
 
-/** XPath for a project in the sidebar. */
-export function projectItem(name) {
-  return `//nav[@aria-label='Projects']//button[normalize-space()='${name}']`;
+// The sidebar shows a project's display name; its tooltip ends with the folder's path, so a
+// project is found by its folder.
+function byFolder(nav, parent, folder) {
+  return `//nav[@aria-label='${nav}']//button[contains(@title, '${parent}/${folder})') or contains(@title, '${parent}\\${folder})')]`;
+}
+
+/** XPath for a project in the sidebar, by its folder name. */
+export function projectItem(folder) {
+  return byFolder("Projects", "Projects", folder);
+}
+
+/** XPath for an archived project in the sidebar, by its folder name. */
+export function archivedItem(folder) {
+  return byFolder("Archived projects", "Archive", folder);
 }
 
 /** Initializes the group's workspace (the app already points at it) and creates a project;

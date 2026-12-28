@@ -102,7 +102,7 @@ npm run app-tests -- --model qwen3:1.7b
 | -- | -- | -- |
 | `10-workspace` | no workspace, Initialize, a new project, choosing another folder | nothing |
 | `15-workspace-folders` | a 1.0 workspace (a copy of the core's format-test fixture) opens and validates; with `AI_WORKSPACE_HOME` set, Configuration says the variable decides and **Switch now** uses the saved folder | nothing |
-| `20-projects` | model on Overview, clone, rename (and a taken name refused, the message dismissed), archive and restore, delete to the run's Trash, a broken `project.toml` in Validation with Overview refused and Archive still working | nothing |
+| `20-projects` | model on Overview, clone, rename in place (and a taken name refused, then cancelled), archive and restore, delete to the run's Trash, a broken `project.toml` in Validation with Overview refused and Archive still working | nothing |
 | `25-search-and-theme` | Search finds a word in Base and in a project's note, each only where it looks; Light and Dark apply, and the choice survives a restart (System clears it) | nothing |
 | `30-chat` | a chat that answers from a project note, a reply's list, table and link (shown as text), the chat kept while switching tabs, the secret block list, grant and revoke in the context list, the session note on ending | `--model`, and Ollama running or installed, with the model |
 | `40-errors` | a model Ollama does not have: named, with the command that downloads it, at the start and on sending | Ollama running or installed (any models) |

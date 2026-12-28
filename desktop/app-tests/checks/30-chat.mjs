@@ -6,7 +6,7 @@
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Skip, ask, needModelIn, needOllama, until } from "../support.mjs";
+import { Skip, ask, needModelIn, needOllama, projectItem, until } from "../support.mjs";
 import { button, tab } from "../webdriver.mjs";
 
 const CODEWORD = "PELICAN-7";
@@ -37,14 +37,14 @@ export const group = {
         await driver.click(button("Initialize the workspace"));
         await until(() => existsSync(join(workspace, "Config", "workspace.toml")), () => `${workspace} was not initialized`);
         await driver.click(button("+ New project"));
-        await driver.type('[aria-label="Project name"]', "Chat Test");
+        await driver.type('[aria-label="Project name"]', PROJECT);
         await driver.click(button("Create"));
         const knowledge = join(workspace, "Projects", PROJECT, "Knowledge");
         await until(() => existsSync(knowledge), () => `${knowledge} was not created`);
         writeFileSync(join(knowledge, "release-note.md"), `# Release note\n\nThe release test codeword is ${CODEWORD}.\n`);
         // A name the secret block list must keep out of the context.
         writeFileSync(join(knowledge, "api-token.md"), "# Not for the model\n\nThis file must never reach the model.\n");
-        await driver.click(`//nav[@aria-label='Projects']//button[normalize-space()='${PROJECT}']`);
+        await driver.click(projectItem(PROJECT));
         await driver.click(tab("Overview"));
         await driver.click(button("Change"));
         await driver.type('[aria-label="Model name"]', model);
@@ -129,7 +129,7 @@ export const group = {
         await driver.click(tab("Overview"));
         await driver.click("//nav//*[normalize-space()='Whole workspace']");
         await driver.click(tab("Validation"));
-        await driver.click(`//nav[@aria-label='Projects']//button[normalize-space()='${PROJECT}']`);
+        await driver.click(projectItem(PROJECT));
         await driver.click(tab("Chat"));
         await driver.waitFor('[aria-label="Message"]');
         const after = await replies();
