@@ -21,4 +21,22 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
     },
   },
+  // engine.ts is the interface's only bridge to the shell.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/engine.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@tauri-apps/api/core",
+              message: "Call the shell through src/lib/engine.ts.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

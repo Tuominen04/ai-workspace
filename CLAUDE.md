@@ -41,7 +41,7 @@ A Cargo workspace (ADR-0008). **Before changing a module, read its entry under C
 - `crates/ai-workspace-cli`: the command line. Not released, but tested and kept working.
 - `desktop/`: the Tauri app, the only thing released. `src-tauri` commands are thin (one core call each).
 
-Rules and traps:
+Rules and traps (clippy, `architecture_tests.rs` and ESLint enforce the printing, stdin, `std::fs` and `invoke` ones):
 
 - The core returns data: it never prints, reads the terminal or names the command. Front ends convert and render.
 - Filesystem access belongs to the core's `paths.rs`/`workspace.rs`/`config.rs` (`context.rs` and `search.rs` read the files they are given). No `std::fs` in `engine.rs`, `session.rs`, `runtime.rs` or the CLI's `src/`.
