@@ -20,6 +20,9 @@ calls the core, and the React interface in `desktop/src` shows what comes back.
   **Permissions**. Each tab's page is a centred column. An open chat session survives switching
   tabs and projects, including the whole workspace, until it is ended or the app closes.
 - **Overview** — the workspace's folder and where that choice came from, or the chosen project's description, model and folders.
+  The whole workspace also shows the app's **Version** with the commit it was built from, such as
+  `1.3.0 (aa620c4)`; clicking it copies it. `src-tauri/build.rs` reads the commit from git at
+  build time; a build made without git shows the version alone.
   **Change** next to the model picks the Ollama model the project chats with (installed models
   are suggested); **Use default** returns it to the workspace default. It is saved as `model`
   in the project's `project.toml`. **Archive** moves the project, unchanged, into
