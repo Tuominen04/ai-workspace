@@ -33,6 +33,7 @@ import {
   appEnvironment,
   appWebviewOptions,
   checkTools,
+  webviewClosed,
   idleEnvironment,
   lowerWebviewConsole,
   installedApp,
@@ -139,6 +140,8 @@ for (const group of groups) {
           await quitApp(driver);
           await driver.quit();
           await sleep(1000);
+          // With the group's own data folder, the next start needs it free (Windows).
+          if (group.ownData) await webviewClosed(run.data);
           await driver.start(app);
         },
       });
