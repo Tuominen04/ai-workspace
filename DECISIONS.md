@@ -985,3 +985,25 @@ carry grants the person never gave.
 Status
 
 Accepted
+
+---
+
+## ADR-0027
+
+1.3.0 is released with a reduced checklist. An exception for this release to ADR-0016,
+ADR-0018 and point 3 of ADR-0025. Decided with the maintainer.
+
+1. **Not run:** the checklist's sections 5 (other Linux systems) and 6 (Windows 11). Their boxes
+   stay empty in `docs/checklist/v1.3.0.md`.
+2. **Instead:** the CI release tests on Ubuntu, Fedora and Windows, and the release tests on the
+   maintainer's Fedora machine, with the results in that checklist.
+3. **The release notes say what was not tested.** Later releases use the full checklist again
+   unless a new decision changes it.
+
+Reason
+
+The test machines were not available, and CI covers part of what they check.
+
+Status
+
+Accepted
