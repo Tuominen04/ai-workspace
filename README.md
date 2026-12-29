@@ -1,5 +1,9 @@
 # AI Workspace
 
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![Release](https://img.shields.io/github/v/release/Tuominen04/ai-workspace?color=brightgreen)](https://github.com/Tuominen04/ai-workspace/releases/latest)
+[![CI](https://github.com/Tuominen04/ai-workspace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tuominen04/ai-workspace/actions/workflows/ci.yml)
+
 A local AI workspace for Linux and Windows. You keep your notes in project folders; AI Workspace
 hands them to a model running on your own computer, so you can ask about your own work.
 Nothing leaves your machine: the model runs in [Ollama](https://ollama.com), the files stay
