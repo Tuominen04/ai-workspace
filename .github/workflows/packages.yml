@@ -6,7 +6,8 @@ name: Packages
 # and uninstalled on a Windows runner. The release workflow calls this for a tag; on its own
 # it runs for pull requests that touch the packaging, and for release pull requests (those that
 # add or change a filled-in release checklist, docs/checklist/v<version>.md), so the packages
-# can be downloaded from the run and tried before a release. Read-only.
+# can be downloaded from the run and tried before a release; a newer push to such a pull
+# request cancels the older run (see concurrency below). Read-only.
 
 on:
   workflow_call:
@@ -24,6 +25,13 @@ on:
 
 permissions:
   contents: read
+
+# A newer push to the same pull request cancels the older run, whose packages are out of date.
+# Any other run (a tag through release.yml, which passes its own event here, or a manual run)
+# gets a group of its own and is never cancelled.
+concurrency:
+  group: packages-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -94,6 +102,9 @@ jobs:
               if ldd /usr/bin/ai-workspace | grep "not found"; then
                 echo "::error::ai-workspace is missing libraries on Fedora"; exit 1
               fi
+              got=$(ai-workspace --version)
+              [ "$got" = "ai-workspace $VERSION" ] \
+                || { echo "::error::ai-workspace --version says \"$got\", expected \"ai-workspace $VERSION\""; exit 1; }
             '
 
       - name: Smoke test the .deb on Ubuntu 24.04 and Debian 13
@@ -118,6 +129,9 @@ jobs:
                 if ldd /usr/bin/ai-workspace | grep "not found"; then
                   echo "::error::ai-workspace is missing libraries on $IMAGE"; exit 1
                 fi
+                got=$(ai-workspace --version)
+                [ "$got" = "ai-workspace $VERSION" ] \
+                  || { echo "::error::ai-workspace --version on $IMAGE says \"$got\", expected \"ai-workspace $VERSION\""; exit 1; }
               '
             echo "::endgroup::"
           done
@@ -127,9 +141,12 @@ jobs:
       # which must match the host's drivers. In a Debian with only those and no WebKitGTK or
       # GTK, the extracted binary must find everything else inside the AppImage.
       - name: Smoke test the AppImage
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           docker run --rm \
             --volume "$PWD/target/release/bundle/appimage:/pkg:ro" \
+            --env VERSION \
             debian:13 \
             bash -euc '
               export DEBIAN_FRONTEND=noninteractive
@@ -152,6 +169,9 @@ jobs:
               if LD_LIBRARY_PATH="$libs" ldd "$bin" | grep "not found"; then
                 echo "::error::the AppImage is missing libraries"; exit 1
               fi
+              got=$(LD_LIBRARY_PATH="$libs" "$bin" --version)
+              [ "$got" = "ai-workspace $VERSION" ] \
+                || { echo "::error::the AppImage --version says \"$got\", expected \"ai-workspace $VERSION\""; exit 1; }
             '
 
       # Tauri names the files after the product, a space included; rename them to what the
@@ -245,6 +265,11 @@ jobs:
           if (-not $entry) { Fail 'no AI Workspace under Settings > Apps for this user' }
           if ($entry.DisplayVersion -ne $env:VERSION) {
             Fail "Settings > Apps says version $($entry.DisplayVersion), expected $env:VERSION"
+          }
+          # Piped, since a release build has no console to print to; that also waits for it.
+          $got = (& $exe --version | Out-String).Trim()
+          if ($got -ne "ai-workspace $env:VERSION") {
+            Fail "ai-workspace.exe --version says '$got', expected 'ai-workspace $env:VERSION'"
           }
 
           Get-Process ai-workspace -ErrorAction SilentlyContinue | Stop-Process -Force

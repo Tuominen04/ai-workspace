@@ -104,7 +104,9 @@ The workflow ends without creating anything when:
   or either is not `ai-workspace <version>`, does not provide the `ai-workspace`
   command or its menu entry, or the binary is missing a library;
 - the AppImage does not extract, or its binary is missing a library that it should
-  carry itself.
+  carry itself;
+- `ai-workspace --version` from any of the four packages does not print
+  `ai-workspace <version>`.
 
 To retry after fixing the cause, delete the tag
 (`git push --delete origin v<version>` and `git tag -d v<version>`) and push
@@ -128,7 +130,8 @@ Three jobs:
   all four files. The same workflow runs on pull requests that change the
   packaging, and on release pull requests (those with the filled-in checklist,
   `docs/checklist/v<version>.md`), so the files can be downloaded from that run
-  and tried before a release. Those pull requests also run the release tests on
+  and tried before a release. A newer push to the same pull request cancels the
+  older run; a run for a tag is never cancelled. Those pull requests also run the release tests on
   Ubuntu, Fedora and Windows (`app-tests.yml`, a trial, spec 015); read their reports, but
   they do not replace the checklist.
 - **draft** (write access): takes the finished files, attests their build
