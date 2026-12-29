@@ -354,6 +354,10 @@ standard folders and `Config/workspace.toml`.
 
 ## When something goes wrong
 
+To see which version you have, run `ai-workspace --version` in a terminal (for the AppImage, its
+file name with `--version`). It prints the version without opening the window. On Windows, see
+[On Windows](#on-windows).
+
 | What you see | What to do |
 |---|---|
 | The AppImage does not start and mentions FUSE | Install FUSE 2 (`libfuse2` on openSUSE, `fuse2` on Arch, `libfuse2t64` on Ubuntu 24.04 and Debian 13) and start it again. |
@@ -453,6 +457,9 @@ AI Workspace on Windows 11 works as on Linux, with these differences:
   configuration and component updates) so that it connects only to Ollama (ADR-0022);
   WebView2 itself is still updated by Windows.
 - **Updating.** Run the new release's setup; it replaces the installed version.
+- **Version.** Settings → Apps shows it. In PowerShell,
+  `& "$env:LOCALAPPDATA\AI Workspace\ai-workspace.exe" --version | Out-String` prints it; without
+  `| Out-String` nothing shows, because the app has no console window.
 - **Removing.** Settings → Apps → Installed apps → **AI Workspace** → **Uninstall**. Your
   workspace and `config.toml` stay. If you tick the uninstaller's option to delete the
   application data, it also removes the window's own storage (the theme choice), nothing else.

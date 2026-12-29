@@ -104,7 +104,9 @@ The workflow ends without creating anything when:
   or either is not `ai-workspace <version>`, does not provide the `ai-workspace`
   command or its menu entry, or the binary is missing a library;
 - the AppImage does not extract, or its binary is missing a library that it should
-  carry itself.
+  carry itself;
+- `ai-workspace --version` from any of the four packages does not print
+  `ai-workspace <version>`.
 
 To retry after fixing the cause, delete the tag
 (`git push --delete origin v<version>` and `git tag -d v<version>`) and push

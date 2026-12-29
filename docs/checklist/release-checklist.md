@@ -25,7 +25,7 @@ Write down:
   ```
 
   `dnf install` upgrades when the candidate's version is newer than the installed one. When it is the same version, use `sudo dnf reinstall` with the same file: `install` skips a version that is already installed, and `reinstall` never changes the version.
-- [ ] The candidate is what runs: `rpm -qi ai-workspace` shows the candidate's **Version** and today's **Build Date**.
+- [ ] The candidate is what runs: `rpm -qi ai-workspace` shows the candidate's **Version** and today's **Build Date**, and `ai-workspace --version` prints the same version without opening the window.
 
 ## 2. Release tests
 
