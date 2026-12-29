@@ -1,0 +1,102 @@
+# Feature Specification: llama.cpp as a second runtime (1.4)
+
+**Feature Branch**: `[016-llama-cpp-runtime]`
+
+**Created**: 2026-12-29
+
+**Status**: Draft
+
+**Input**: The maintainer, after 1.3.0: v1.4 is the runtime abstraction from the roadmap, with llama.cpp (`llama-server`) as the second runtime next to Ollama. They are installing llama.cpp now on their Fedora laptop to test, and keep Ollama installed too (one runs at a time). The installation guide is `docs/llama-cpp.md`. Checked against llama.cpp build b13806 (2026-12-29) and Fedora 45's package (b9840). The design is in `plan.md`; the decision will be recorded as ADR-0028 when the first implementation pull request lands.
+
+## Why
+
+Ollama is the only runtime the app can use. llama.cpp is what Ollama is built on: it runs any GGUF file directly, uses integrated graphics through Vulkan where Ollama's packages often run on the CPU, and needs no service. `ARCHITECTURE.md` ("Runtime Abstraction") already says the core must not know which runtime answers; today `RuntimeManager` speaks only Ollama's API, so this is the first time that promise is tested.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Chat through a llama-server that is running (Priority: P1)
+
+Someone started `llama-server` themselves (from the terminal, as in `docs/llama-cpp.md`) and set the workspace to use llama.cpp. Chats work as they do with Ollama.
+
+**Why this priority**: It is the smallest useful step and needs nothing from the app but talking to the server.
+
+**Independent Test**: With `runtime = "llama.cpp"` in `Config/workspace.toml` and `llama-server --models-dir ~/llama-models --port 9931` running, open a project's chat and send a message: the reply streams, the model line names the llama.cpp model, the context panel shows the window the server reports.
+
+**Acceptance Scenarios**:
+
+1. **Given** `runtime = "llama.cpp"` and something answering `GET /health` on `127.0.0.1:<port>` (default 9931), **When** a session opens, **Then** the app uses it, says "Using llama.cpp already running on 127.0.0.1:9931", and never stops it.
+2. **Given** a message, **When** it is sent, **Then** the request is `POST /v1/chat/completions` with `stream: true`, the project's `model`, the system message (rules and context) and the conversation, and the reply is shown as it arrives (server-sent events, ending at `data: [DONE]`).
+3. **Given** the server reports the model's window (`n_ctx`, from `GET /props?model=<model>` or the loaded model's metadata), **When** the context is built, **Then** the budget follows that window as it does for Ollama (ADR-0023); if it reports none, the fixed budget is used and the panel says the window is unknown.
+4. **Given** a reply that ends with `finish_reason` `length`, **When** it is shown, **Then** the cut-off note appears, as with Ollama.
+5. **Given** the project's model is not one the server lists in `GET /v1/models`, **When** a session opens or a message is sent, **Then** the message names the model and says to put its `.gguf` file in the models folder (not an `ollama pull` command).
+6. **Given** a server that stops answering for five minutes, or sends an error event, **Then** the request fails with a message that says llama.cpp, as the Ollama messages do now.
+
+---
+
+### User Story 2 - The app starts llama-server when none is running (Priority: P1)
+
+As with `ollama serve` today, nothing has to be started by hand.
+
+**Why this priority**: Without it, every session needs a terminal; with Ollama the app does this already.
+
+**Independent Test**: With `runtime = "llama.cpp"`, `[llama_cpp] models_dir` set and nothing on port 9931, open a session: the app starts `llama-server`, waits for `/health`, chats, and stops the server when the session ends or the app quits.
+
+**Acceptance Scenarios**:
+
+1. **Given** nothing answers on the port, **When** a session opens, **Then** the app runs `llama-server --models-dir <models_dir> --host 127.0.0.1 --port <port> --ctx-size <window>` with a random API key for this run (`--api-key`, sent as a bearer token on every request), waits up to 30 seconds for `GET /health` to answer, and says "Started llama.cpp".
+2. **Given** the app started it, **When** the session ends or the app quits (on Windows too, in a job object as for Ollama), **Then** it is stopped; a server the app did not start is never stopped.
+3. **Given** `llama-server` is not installed (not on `PATH` and no `server` path set), **When** a session opens, **Then** the message says llama.cpp is not installed and points to the install guide.
+4. **Given** `models_dir` is not set or does not exist, **When** the app would start the server, **Then** it refuses with a message naming the setting, and starts nothing.
+5. **Given** the server the app started, **Then** it never downloads anything: the app never passes `-hf` or any other download option.
+
+---
+
+### User Story 3 - Choose a llama.cpp model per project (Priority: P2)
+
+**Acceptance Scenarios**:
+
+1. **Given** the llama.cpp runtime, **When** **Change** is pressed on a project's Overview, **Then** the models suggested are those `GET /v1/models` lists (the `.gguf` file names without `.gguf`), and the hint says they come from the models folder.
+2. **Given** a project whose `model` was written for Ollama (such as `qwen3:8b`), **When** the workspace uses llama.cpp, **Then** validation does not fail; the chat says the model is not in the models folder (User Story 1, scenario 5).
+3. **Given** **Configuration**, **Then** it shows "Runs models with: llama.cpp" and the models folder and port.
+
+### Edge Cases
+
+- Another program holds the port and does not answer `/health` as llama.cpp: the session fails with a message naming the port and the setting to change.
+- An older `llama-server` that listens on 8080 by default: the app always passes `--port`, so the default does not matter; for a server started by hand, `port` in `[llama_cpp]` must match.
+- A model too large for memory: llama.cpp's error is shown, as Ollama's are.
+- Both Ollama and llama.cpp are installed: only the configured runtime is used or started; the other is never touched.
+- A server started by hand with `--api-key`: out of scope for 1.4 (see below); the app's message for a `401` says the server needs a key the app does not have.
+
+## Requirements *(mandatory)*
+
+- **FR-001**: `Config/workspace.toml` takes `runtime = "llama.cpp"` and an optional `[llama_cpp]` table: `models_dir` (path), `port` (default 9931), `server` (command or path, default `llama-server`). New keys have defaults; the 1.0 fixture reads unchanged and still means Ollama (ADR-0016).
+- **FR-002**: The core reaches the runtime only through `runtime.rs` (or a `runtime/` module); `session.rs` and `engine.rs` do not know which runtime answers, beyond the names and messages they show.
+- **FR-003**: llama.cpp is reached on `127.0.0.1` only, through its OpenAI-compatible API (`/health`, `/v1/models`, `/props`, `/v1/chat/completions`). Nothing new is sent anywhere else, and no telemetry is added.
+- **FR-004**: A server the app starts listens on `127.0.0.1` only and requires a per-run random API key, because `llama-server` otherwise accepts requests from any web page in the person's browser (CORS allows all origins).
+- **FR-005**: The app never downloads models or llama.cpp itself.
+- **FR-006**: Ollama and Ollama in Podman behave exactly as in 1.3 when `runtime` is `"ollama"` or `"podman"`.
+- **FR-007**: The oldest supported `llama-server` is the one in the current Fedora release (b9840 on Fedora 45); options the app passes must exist there.
+- **FR-008**: The README, user guide (Models, Privacy, When something goes wrong), `docs/runtime.md`, `docs/workspace-format.md` and `docs/llama-cpp.md` describe the result; CHANGELOG lines are added.
+
+## Out of scope for 1.4
+
+- Running Ollama and llama.cpp side by side, or a runtime per project: one runtime per workspace.
+- A per-project `context_window` with llama.cpp: the window is set when the server starts (`--ctx-size`); a project setting would mean restarting it. The server's window is shown, and the project setting is ignored with a note. Revisit after 1.4.
+- Using a hand-started server that needs an API key, or one on another computer.
+- Downloading or converting models, sharing Ollama's model store, and the llama.cpp Podman image.
+- Other OpenAI-compatible servers (LM Studio, vLLM). The design should not rule them out.
+- macOS (as for every release until there is hardware to test on).
+
+## Open questions
+
+Answered by the maintainer's testing with `docs/llama-cpp.md`, before the implementation pull requests:
+
+1. Does `--list-devices` find the integrated Radeon with the Vulkan release build, and is it faster than the CPU for a 32k-token context? This decides what the user guide recommends.
+2. Does Fedora 45's `llama-server` (b9840) support `--models-dir` (router mode)? If not, FR-007 decides between a newer minimum build and a single-model mode (`-m <models_dir>/<model>.gguf`, restarted when the model changes).
+3. Does a 32,768-token window load for a 4B and an 8B model in 32 GB of memory?
+
+## Success Criteria
+
+- **SC-001**: On the maintainer's Fedora laptop and Windows 11 machine, a project chats through llama.cpp started by the app and through one started by hand, with streaming, the context panel and the cut-off note working.
+- **SC-002**: With `runtime = "ollama"`, the 1.3 release tests pass unchanged.
+- **SC-003**: `docs/checklist/v1.4.0.md` covers both runtimes on Fedora and Windows.

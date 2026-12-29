@@ -2,8 +2,9 @@
 
 How the app reaches the model: Ollama on `127.0.0.1:11434`, the only runtime so far. The code
 is `RuntimeManager` in `crates/ai-workspace-core/src/runtime.rs`; nothing else in the app
-talks to Ollama. Supporting other runtimes, such as llama.cpp, is planned for v1.4
-([ROADMAP.md](../ROADMAP.md)); how the core stays independent of the runtime is in
+talks to Ollama. Supporting llama.cpp as a second runtime is planned for v1.4
+([spec](../specs/016-llama-cpp-runtime/spec.md); installing it to test:
+[llama-cpp.md](llama-cpp.md)); how the core stays independent of the runtime is in
 [ARCHITECTURE.md](../ARCHITECTURE.md), "Runtime Abstraction".
 
 ## Is Ollama already running?
