@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: The maintainer, after 1.3.0: v1.4 is the runtime abstraction from the roadmap, with llama.cpp (`llama-server`) as the second runtime next to Ollama. They are installing llama.cpp now on their Fedora laptop to test, and keep Ollama installed too (one runs at a time). The installation guide is `docs/llama-cpp.md`. Checked against llama.cpp build b13806 (2026-12-29) and Fedora 45's package (b9840). The design is in `plan.md`; the decision will be recorded as ADR-0028 when the first implementation pull request lands.
+**Input**: The maintainer, after 1.3.0: v1.4 is the runtime abstraction from the roadmap, with llama.cpp (`llama-server`) as the second runtime next to Ollama. They are installing llama.cpp now on their Fedora laptop to test, and keep Ollama installed too (one runs at a time). The installation guide is `docs/llama-cpp.md`. Added after the first draft: the runtime, how it runs and whether the graphics card is used are chosen in the app, not by editing files; a choice that cannot work on this system stays visible, greyed out, with the reason (for example Podman on Windows). Checked against llama.cpp build b13806 (2026-12-29) and Fedora 45's package (b9840). The design is in `plan.md`; the decision will be recorded as ADR-0028 when the first implementation pull request lands.
 
 ## Why
 
@@ -57,7 +57,44 @@ As with `ollama serve` today, nothing has to be started by hand.
 
 1. **Given** the llama.cpp runtime, **When** **Change** is pressed on a project's Overview, **Then** the models suggested are those `GET /v1/models` lists (the `.gguf` file names without `.gguf`), and the hint says they come from the models folder.
 2. **Given** a project whose `model` was written for Ollama (such as `qwen3:8b`), **When** the workspace uses llama.cpp, **Then** validation does not fail; the chat says the model is not in the models folder (User Story 1, scenario 5).
-3. **Given** **Configuration**, **Then** it shows "Runs models with: llama.cpp" and the models folder and port.
+
+---
+
+### User Story 4 - Choose the runtime in the app, not in files (Priority: P1)
+
+Someone switches between Ollama and llama.cpp, between the installed Ollama and Ollama in Podman, and between the graphics card and the CPU, in **Configuration**, without opening `workspace.toml`.
+
+**Why this priority**: Today every one of these choices means editing `Config/workspace.toml` by hand (user guide, "Running Ollama in Podman"); with a second runtime there are more of them.
+
+**Independent Test**: On Windows, open **Configuration**: the Podman choice is shown greyed out with "Unavailable on Windows". On Fedora, choose llama.cpp, pick the models folder, choose **CPU only**, and save: `workspace.toml` has `runtime = "llama.cpp"` and the new keys, its other lines and comments are unchanged, and the next chat runs on llama.cpp without the graphics card.
+
+**How the choices fit together.** Three choices, each depending on the one before. Something already running on the runtime's port is always used as it is (as in 1.3), so these choices apply to what the app starts itself:
+
+| 1. Runtime | 2. How the app starts it | 3. Graphics | Linux | Windows |
+| --- | --- | --- | --- | --- |
+| Ollama | Installed Ollama (`ollama serve`) | Automatic, or CPU only | yes | yes |
+| Ollama | Podman container | CPU only, NVIDIA, or AMD | yes | greyed: "Unavailable on Windows" |
+| llama.cpp | Installed `llama-server` | Automatic, or CPU only | yes | yes |
+
+- **A service or app already running** (the `ollama` systemd service, Ollama's Windows tray app, a `llama-server` started by hand) is not a choice in step 2: the app does not start, stop or configure it, because a system service needs administrator rights and belongs to the system. **Configuration** shows it as a status line instead, such as "Ollama is already running on 127.0.0.1:11434; the app uses it as it is", with a short note on what that means for the choices below it.
+- **Graphics, Automatic** means the runtime decides: it uses a supported card if it finds one, else the CPU. The app cannot make a runtime use a card it does not support (for example Ollama with most integrated Radeon graphics); the user guide says what to install for that.
+- **Graphics, CPU only**: for an Ollama the app starts, and also for one already running, each chat request carries `options.num_gpu = 0` (no layers on the card); for `llama-server` the app starts, `--device none`. For a `llama-server` already running, the graphics were chosen when it was started: the choice is greyed out with "Set when llama-server was started".
+- **Podman, graphics**: the existing `[podman] gpu` setting (none, NVIDIA, AMD), shown as three choices.
+
+**Acceptance Scenarios**:
+
+1. **Given** **Configuration**, **When** it opens, **Then** a **Runtime** section shows the three choices above with the current settings selected, and, below them, which runtime answers now (or that none does).
+2. **Given** Windows, **Then** the Podman choice is shown greyed out with "Unavailable on Windows" and cannot be selected. **Given** a choice that is possible on this system but whose program is missing (Podman, Ollama or `llama-server` not found), **Then** it stays selectable and says "not installed", with a link to the install steps, so it can be chosen before installing.
+3. **Given** llama.cpp, **Then** the section also shows the models folder (a folder picker) and the port (9931 by default); **given** Podman, the image.
+4. **Given** a change, **When** **Save** is pressed, **Then** the core writes only the changed keys of `Config/workspace.toml`, keeping its other lines and comments, after the validation gate (as other mutating commands do); **Cancel** changes nothing. The file stays the source of truth: editing it by hand works as before and the section shows what it says.
+5. **Given** an open chat, **When** the runtime settings are saved, **Then** the open chat keeps its runtime and a note says the change applies to the next chat; the next session uses the new settings.
+6. **Given** the CLI, **Then** it keeps reading the same keys; no new CLI command is needed (`config` may show them).
+
+---
+
+### User Story 5 - Configuration shows the llama.cpp settings (Priority: P2)
+
+1. **Given** **Configuration** with llama.cpp, **Then** it shows "Runs models with: llama.cpp", the models folder and the port (User Story 4).
 
 ### Edge Cases
 
@@ -69,7 +106,8 @@ As with `ollama serve` today, nothing has to be started by hand.
 
 ## Requirements *(mandatory)*
 
-- **FR-001**: `Config/workspace.toml` takes `runtime = "llama.cpp"` and an optional `[llama_cpp]` table: `models_dir` (path), `port` (default 9931), `server` (command or path, default `llama-server`). New keys have defaults; the 1.0 fixture reads unchanged and still means Ollama (ADR-0016).
+- **FR-001**: `Config/workspace.toml` takes `runtime = "llama.cpp"` and an optional `[llama_cpp]` table: `models_dir` (path), `port` (default 9931), `server` (command or path, default `llama-server`), `gpu` (`"auto"` or `"cpu"`, default `"auto"`), and an optional `[ollama]` table with `gpu` (`"auto"` or `"cpu"`). New keys have defaults; the 1.0 fixture reads unchanged and still means Ollama (ADR-0016).
+- **FR-001a**: Every runtime setting can be changed in **Configuration** (User Story 4); the core writes `workspace.toml` keeping unknown keys and comments (`toml_edit`), and only `config.rs` writes it.
 - **FR-002**: The core reaches the runtime only through `runtime.rs` (or a `runtime/` module); `session.rs` and `engine.rs` do not know which runtime answers, beyond the names and messages they show.
 - **FR-003**: llama.cpp is reached on `127.0.0.1` only, through its OpenAI-compatible API (`/health`, `/v1/models`, `/props`, `/v1/chat/completions`). Nothing new is sent anywhere else, and no telemetry is added.
 - **FR-004**: A server the app starts listens on `127.0.0.1` only and requires a per-run random API key, because `llama-server` otherwise accepts requests from any web page in the person's browser (CORS allows all origins).
@@ -83,6 +121,8 @@ As with `ollama serve` today, nothing has to be started by hand.
 - Running Ollama and llama.cpp side by side, or a runtime per project: one runtime per workspace.
 - A per-project `context_window` with llama.cpp: the window is set when the server starts (`--ctx-size`); a project setting would mean restarting it. The server's window is shown, and the project setting is ignored with a note. Revisit after 1.4.
 - Using a hand-started server that needs an API key, or one on another computer.
+- Starting, stopping or configuring the `ollama` systemd service or Ollama's Windows app from AI Workspace (User Story 4).
+- Choosing one graphics card among several: Automatic or CPU only for now.
 - Downloading or converting models, sharing Ollama's model store, and the llama.cpp Podman image.
 - Other OpenAI-compatible servers (LM Studio, vLLM). The design should not rule them out.
 - macOS (as for every release until there is hardware to test on).
@@ -94,6 +134,7 @@ Answered by the maintainer's testing with `docs/llama-cpp.md`, before the implem
 1. Does `--list-devices` find the integrated Radeon with the Vulkan release build, and is it faster than the CPU for a 32k-token context? This decides what the user guide recommends.
 2. Does Fedora 45's `llama-server` (b9840) support `--models-dir` (router mode)? If not, FR-007 decides between a newer minimum build and a single-model mode (`-m <models_dir>/<model>.gguf`, restarted when the model changes).
 3. Does a 32,768-token window load for a 4B and an 8B model in 32 GB of memory?
+4. Does `options.num_gpu = 0` keep current Ollama versions on the CPU, and does `--device none` do the same for Fedora 45's `llama-server`? (Checked in the pull request that adds the choice.)
 
 ## Success Criteria
 

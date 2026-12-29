@@ -215,6 +215,8 @@ Runtime abstraction (`specs/016-llama-cpp-runtime/`)
 
 llama.cpp (`llama-server`) as a second runtime next to Ollama, chosen per workspace: the app
 uses a running `llama-server` or starts one on a folder of `.gguf` models, on `127.0.0.1` only,
-and each project picks a model from that folder. The runtime code is split so the core does not
+and each project picks a model from that folder. The runtime, how it is started and whether the
+graphics card is used are chosen in **Configuration** instead of by editing files; choices that
+cannot work on the system, such as Podman on Windows, are shown greyed out with the reason. The runtime code is split so the core does not
 know which runtime answers. Ollama and Ollama in Podman work as before. Installing llama.cpp
 to test it: `docs/llama-cpp.md`.

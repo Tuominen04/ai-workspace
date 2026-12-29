@@ -61,6 +61,27 @@ for `/health`, as for the Podman container. Stop as `ollama serve` is stopped. I
 question on Fedora 45's build (spec, question 2) shows no router mode, fall back to
 `-m <dir>/<model>.gguf` and restart when the model changes.
 
+### Runtime settings in the app (User Story 4)
+
+- `config.rs`: `RuntimeChoices` (runtime, how it starts, graphics, models folder, port, Podman
+  image) read from `WorkspaceConfig`, and `save_runtime_choices` that edits
+  `Config/workspace.toml` with `toml_edit` (already in `Cargo.lock` through `toml`; make it a
+  direct dependency), so the person's comments and unknown keys survive. Only `config.rs`
+  writes the file, as now.
+- `engine.rs`: `Engine::runtime_options()` returns each choice with `available: bool` and a
+  reason ("Unavailable on Windows", "Podman is not installed", "Set when llama-server was
+  started") and what answers now; `Engine::set_runtime_choices(...)` runs the validation gate,
+  then saves. Program lookups (is `podman`, `ollama`, `llama-server` on `PATH`) live in
+  `runtime/process.rs`.
+- Graphics: `ChatOptions` gains `num_gpu: Option<u32>`, sent as `options.num_gpu = 0` for
+  Ollama with CPU only; `llama-server` gets `--device none`.
+- Desktop: a **Runtime** section in `ConfigPanel.tsx` with three radio groups (runtime, how it
+  starts, graphics), disabled options with their reason beside them, a folder picker for the
+  models folder, **Save**/**Cancel**. Two `src-tauri` commands, one core call each.
+- Tests: the file keeps a comment and an unknown key after saving; Podman is refused on
+  Windows by the core too (not only greyed out in the interface); the gate blocks saving;
+  `num_gpu` is sent; the e2e stub shows the greyed Podman choice on Windows.
+
 ### Desktop
 
 `dto.rs` and the bindings carry the runtime label and the model hint; `ConfigurationPanel`
@@ -81,10 +102,13 @@ case. No new `invoke`s beyond what the bindings regenerate.
 3. **Starting and stopping llama-server** (User Story 2): start arguments, API key, wait,
    stop, Windows job object, the not-installed and no-models-folder messages. Tests for the
    argument list and the refusals; starting a real server is left to the release tests.
-4. **Desktop and documentation** (User Story 3): Configuration, model picker, messages; README,
+4. **Runtime settings in the app** (User Story 4): choices, saving with comments kept, the
+   graphics choice, the **Runtime** section in Configuration, tests as above. The user guide's
+   "Running Ollama in Podman" steps change from editing the file to choosing it in the app.
+5. **Desktop and documentation** (User Stories 3 and 5): model picker, messages; README,
    user guide, `docs/runtime.md`, CHANGELOG; e2e case.
-5. **Release tests**: app tests (`desktop/app-tests`) gain a llama.cpp run where a
+6. **Release tests**: app tests (`desktop/app-tests`) gain a llama.cpp run where a
    `llama-server` and a small model are available (skipped otherwise, as the stopped-Ollama
    checks are in the Fedora container); `docs/checklist/v1.4.0.md`.
 
-Each pull request runs `scripts/check.sh` (with `shell`/`e2e` for 4 and 5).
+Each pull request runs `scripts/check.sh` (with `shell`/`e2e` for 4, 5 and 6).
