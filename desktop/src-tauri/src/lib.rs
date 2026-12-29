@@ -5,12 +5,35 @@
 //! keeps is the open chat session, which it closes when the app exits so temporary
 //! permissions never outlive the window.
 
+use std::ffi::OsStr;
+use std::io::Write;
+
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 
 pub mod commands;
 pub mod dto;
 
+/// The installed command's name: `mainBinaryName` in tauri.conf.json (`version_tests.rs` checks
+/// that they agree).
+const COMMAND_NAME: &str = "ai-workspace";
+
+/// Whether the first argument asks for the version instead of the window.
+fn asks_for_version(first: Option<&OsStr>) -> bool {
+    first.is_some_and(|arg| arg == "--version" || arg == "-V" || arg == "-v")
+}
+
 pub fn run() {
+    // Before anything of Tauri's, so it works without a display. A Windows release build has no
+    // console (main.rs), so there the line is seen only when the output is piped or captured.
+    if asks_for_version(std::env::args_os().nth(1).as_deref()) {
+        let line = writeln!(
+            std::io::stdout(),
+            "{COMMAND_NAME} {}",
+            env!("CARGO_PKG_VERSION")
+        );
+        std::process::exit(if line.is_ok() { 0 } else { 1 });
+    }
+
     let app = tauri::Builder::default()
         .manage(commands::OpenSession::default())
         .manage(commands::RootChoice::default())

@@ -10,6 +10,11 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 ## [Unreleased]
 
+### Added
+
+- `ai-workspace --version` (or `-V`, `-v`) prints the version and exits; before, it opened the
+  window. On Windows the output has to be piped to be seen (see the user guide, "On Windows").
+
 ## [1.3.0] - 2026-12-29
 
 ### Added
