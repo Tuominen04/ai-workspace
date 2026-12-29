@@ -78,6 +78,7 @@ jobs:
             ~/ai-local/release/*/run-*/report.md
             ~/ai-local/release/*/run-*/*.png
             ~/ai-local/release/*/run-*/*.txt
+            ~/ai-local/release/*/run-*/*.log
 
   # Fedora, the maintainer's own system, in a container on the Ubuntu runner: GitHub has no
   # Fedora runner. No systemd there, so Ollama runs as `ollama serve` and the stopped-Ollama
@@ -142,6 +143,7 @@ jobs:
             ~/ai-local/release/*/run-*/report.md
             ~/ai-local/release/*/run-*/*.png
             ~/ai-local/release/*/run-*/*.txt
+            ~/ai-local/release/*/run-*/*.log
 
   # windows-2022, not 2025: msedgedriver cannot attach to the WebView2 of windows-2025 (158),
   # "DevToolsActivePort file doesn't exist", a Microsoft regression from WebView2 133
@@ -218,6 +220,15 @@ jobs:
           npm run app-tests -- --model $env:MODEL
           exit $LASTEXITCODE
 
+      # Why a WebDriver session could not start is only in the driver's output.
+      - name: WebDriver output
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$HOME\ai-local\release\*\run-*\tauri-driver-*.log" | ForEach-Object {
+            Write-Output "::group::$($_.Name)"; Get-Content $_.FullName; Write-Output '::endgroup::'
+          }
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -226,3 +237,4 @@ jobs:
             ~/ai-local/release/*/run-*/report.md
             ~/ai-local/release/*/run-*/*.png
             ~/ai-local/release/*/run-*/*.txt
+            ~/ai-local/release/*/run-*/*.log

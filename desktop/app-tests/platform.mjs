@@ -185,27 +185,6 @@ export function appWebviewOptions(run, ownData) {
 }
 
 /**
- * On Windows, waits up to 30 seconds for the webview processes that use the data folder
- * `folder` to exit. They outlive the app for a moment, and a new start with the same folder
- * fails while they hold it (msedgedriver drops the connection). Linux: at once.
- */
-export async function webviewClosed(folder) {
-  if (!WINDOWS) return;
-  const script = `@(Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($env:AIW_FOLDER, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count`;
-  const until = Date.now() + 30_000;
-  while (Date.now() < until) {
-    let count;
-    try {
-      count = Number(powershell(script, { AIW_FOLDER: folder }).trim());
-    } catch {
-      return; // Cannot tell: start anyway.
-    }
-    if (!(count > 0)) return;
-    await new Promise((done) => setTimeout(done, 500));
-  }
-}
-
-/**
  * On Windows, msedgedriver starts WebView2 with logging on, and WebView2 opens a console window
  * for it in front of the app. For the next 20 seconds this sends each new such window to the
  * back, once, so it stays open (and can be brought forward) without covering the app. In the
@@ -249,9 +228,11 @@ public static class AiwConsole {
 }
 
 /** Starts a program in a process group of its own (Linux), or without a console window
- * (Windows), so `stopTree` can stop it with everything it started. */
-export function spawnTree(command, args, env) {
-  return spawn(command, args, { env, stdio: "ignore", detached: !WINDOWS, windowsHide: true });
+ * (Windows), so `stopTree` can stop it with everything it started. With `log` (an open file
+ * descriptor), its output goes there. */
+export function spawnTree(command, args, env, log) {
+  const stdio = log === undefined ? "ignore" : ["ignore", log, log];
+  return spawn(command, args, { env, stdio, detached: !WINDOWS, windowsHide: true });
 }
 
 /** Stops a program started with `spawnTree` and everything it started. */

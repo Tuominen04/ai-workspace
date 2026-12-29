@@ -20,7 +20,7 @@
 // connections are watched throughout (network.mjs), and at the end the app is started once
 // more directly and left alone for a while (the idle check). See README.md.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -33,7 +33,6 @@ import {
   appEnvironment,
   appWebviewOptions,
   checkTools,
-  webviewClosed,
   idleEnvironment,
   lowerWebviewConsole,
   installedApp,
@@ -115,7 +114,7 @@ for (const group of groups) {
   // The run's settings, and with ownData its own data folder: the webview's storage (the theme)
   // and, on Linux, the Trash of the delete checks.
   const env = { ...process.env, ...appEnvironment(run, group.ownData), ...(group.env ? group.env({ run }) : {}) };
-  const driverProcess = await startTauriDriver(env);
+  const driverProcess = await startTauriDriver(env, join(run.dir, `tauri-driver-${group.name.replace(/\W+/g, "-").toLowerCase()}.log`));
   network.follow(driverProcess.pid);
   // Cut short, the app and tauri-driver are stopped too, before anything else is undone.
   const stopDriver = () => stop(driverProcess);
@@ -140,8 +139,6 @@ for (const group of groups) {
           await quitApp(driver);
           await driver.quit();
           await sleep(1000);
-          // With the group's own data folder, the next start needs it free (Windows).
-          if (group.ownData) await webviewClosed(run.data);
           await driver.start(app);
         },
       });
@@ -309,7 +306,9 @@ function setWorkspace(folders, folder) {
   writeFileSync(join(folders.config, "ai-workspace", "config.toml"), `workspace_root = ${JSON.stringify(folder)}\n`);
 }
 
-async function startTauriDriver(env) {
+/** Starts tauri-driver, its output and that of its WebDriver (msedgedriver says there why a
+ * session could not start) going to `logFile`. */
+async function startTauriDriver(env, logFile) {
   // tauri-driver hands the app to its WebDriver (WebKitWebDriver, or msedgedriver on Windows)
   // on the next port. One left over from an earlier run (cut short, or started by hand) would
   // answer instead and start the app with that run's settings.
@@ -327,7 +326,10 @@ async function startTauriDriver(env) {
     }
   }
   const command = options.hidden ? ["xvfb-run", "-a", "tauri-driver"] : ["tauri-driver"];
-  const child = spawnTree(command[0], [...command.slice(1), "--port", String(options.port), "--native-port", String(nativePort), ...driverArgs], env);
+  const log = openSync(logFile, "a");
+  const child = spawnTree(command[0], [...command.slice(1), "--port", String(options.port), "--native-port", String(nativePort), ...driverArgs], env, log);
+  closeSync(log);
+  child.on("exit", (code, signal) => appendFileSync(logFile, `\n[tauri-driver exited: ${signal ?? code}]\n`));
   const until = Date.now() + 15_000;
   while (Date.now() < until) {
     try {
