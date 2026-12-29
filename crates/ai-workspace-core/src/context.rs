@@ -111,12 +111,19 @@ pub struct ContextSnapshot {
     pub budget: ContextBudget,
 }
 
+/// What every chat tells the model about the workspace context that follows. Facts about the
+/// workspace come from the context only, never guessed; general questions may be answered from
+/// the model's own knowledge. A model that follows instructions strictly otherwise refuses to
+/// say what `dnf` is because no note does (issue #141).
+const CONTEXT_RULES: &str = "You are assisting inside the AI Workspace tool. \
+Use the workspace context below for anything about this workspace, its projects or the user's own setup. \
+If it does not cover a fact about them, say so instead of guessing. \
+Answer general questions, such as what a command or a concept is, from your own knowledge, \
+and say that the answer is not from the workspace.";
+
 impl ContextSnapshot {
     pub fn as_system_prompt(&self) -> String {
-        format!(
-            "You are assisting inside the AI Workspace tool. Use the following workspace context to answer the user's questions. If the context does not cover something, say so instead of guessing.\n{}",
-            self.assembled_content
-        )
+        format!("{CONTEXT_RULES}\n{}", self.assembled_content)
     }
 
     /// The system message for a model with its own instructions (ADR-0012): the model's

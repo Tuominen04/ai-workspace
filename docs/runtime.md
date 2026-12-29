@@ -60,6 +60,10 @@ without a `SYSTEM` prompt gets the context alone, as before. If Ollama cannot
 be asked, the session goes on with the context alone, and both front ends say
 so (the CLI's `Model:` line, the desktop chat's model line).
 
+The context starts with the app's own rules (`CONTEXT_RULES` in `context.rs`): facts about the
+workspace come from the context and are not guessed, and general questions may be answered from
+the model's own knowledge, marked as not from the workspace.
+
 ## Streamed replies (ADR-0013)
 
 Chat requests use `stream: true`: Ollama sends the reply as newline-delimited
