@@ -6,7 +6,8 @@ name: Packages
 # and uninstalled on a Windows runner. The release workflow calls this for a tag; on its own
 # it runs for pull requests that touch the packaging, and for release pull requests (those that
 # add or change a filled-in release checklist, docs/checklist/v<version>.md), so the packages
-# can be downloaded from the run and tried before a release. Read-only.
+# can be downloaded from the run and tried before a release; a newer push to such a pull
+# request cancels the older run (see concurrency below). Read-only.
 
 on:
   workflow_call:
