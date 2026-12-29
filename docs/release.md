@@ -129,7 +129,7 @@ Three jobs:
   packaging, and on release pull requests (those with the filled-in checklist,
   `docs/checklist/v<version>.md`), so the files can be downloaded from that run
   and tried before a release. Those pull requests also run the release tests on
-  Ubuntu and Windows (`app-tests.yml`, a trial, spec 015); read their reports, but
+  Ubuntu, Fedora and Windows (`app-tests.yml`, a trial, spec 015); read their reports, but
   they do not replace the checklist.
 - **draft** (write access): takes the finished files, attests their build
   provenance and creates the draft release. It checks out no code and runs no

@@ -950,7 +950,8 @@ Release app tests in CI, as a trial (spec `specs/015-app-tests-in-ci/`). Amends 
 ADR-0018. Decided with the maintainer.
 
 1. **On GitHub's runners too.** Pull requests that build the packages run the release tests
-   against them, on Ubuntu with the `.deb` and on Windows with the setup `.exe`. A tag does not
+   against them, on Ubuntu with the `.deb`, on Fedora with the `.rpm` (in a container, as GitHub
+   has no Fedora runner) and on Windows with the setup `.exe`. A tag does not
    run them, and they are not required checks. The runner still refuses to start under `CI`
    unless the workflow sets `AIW_APP_TESTS_IN_CI`.
 2. **The workflow downloads Ollama and a small model.** Ollama is pinned and checked against its
