@@ -150,6 +150,7 @@ Each run gets its own folder, kept after the run:
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks, and the app's webview storage (the theme)
   <check>.png/.txt a screenshot and the window's text for each failed check
+  tauri-driver-<group>.log  what tauri-driver and its WebDriver said for each group
 ```
 
 The app runs with `XDG_CONFIG_HOME` pointing into the run folder, so your real workspace and
