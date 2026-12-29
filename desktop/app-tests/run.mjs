@@ -114,7 +114,8 @@ for (const group of groups) {
   // The run's settings, and with ownData its own data folder: the webview's storage (the theme)
   // and, on Linux, the Trash of the delete checks.
   const env = { ...process.env, ...appEnvironment(run, group.ownData), ...(group.env ? group.env({ run }) : {}) };
-  const driverProcess = await startTauriDriver(env, join(run.dir, `tauri-driver-${group.name.replace(/\W+/g, "-").toLowerCase()}.log`));
+  const driverLog = join(run.dir, `tauri-driver-${group.name.replace(/\W+/g, "-").toLowerCase()}.log`);
+  let driverProcess = await startTauriDriver(env, driverLog);
   network.follow(driverProcess.pid);
   // Cut short, the app and tauri-driver are stopped too, before anything else is undone.
   const stopDriver = () => stop(driverProcess);
@@ -138,6 +139,14 @@ for (const group of groups) {
         restart: async () => {
           await quitApp(driver);
           await driver.quit();
+          if (WINDOWS) {
+            // msedgedriver can exit with the app it drove (seen with WebView2 131 on GitHub's
+            // windows-2022), so a restart gets a new tauri-driver and msedgedriver too.
+            stop(driverProcess);
+            await sleep(500);
+            driverProcess = await startTauriDriver(env, driverLog);
+            network.follow(driverProcess.pid);
+          }
           await sleep(1000);
           await driver.start(app);
         },
