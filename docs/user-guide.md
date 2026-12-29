@@ -268,6 +268,12 @@ The model never opens files itself; AI Workspace gives it a selection with each 
   `Specs`, `Resources`, `Session` and the top level alike), up to three levels deep;
 - notes you granted for this chat (see [Permissions](#permissions)).
 
+For anything about your workspace, projects or own setup, the model is told to use these notes
+and to say when they do not cover something, rather than guess. General questions, such as what
+a command does, it may answer from its own knowledge, and it is told to say that the answer is
+not from the workspace. Models follow this to different degrees, small ones least, so check what
+matters.
+
 Only `.md` files are read. Names that look like secrets are never read, even when granted:
 anything with `password`, `secret` or `token` in its name, key files such as `id_rsa` or
 `*.pem`, `.env` files, and anything in a folder with such a name. Rename a note if it is

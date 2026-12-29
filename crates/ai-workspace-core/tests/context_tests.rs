@@ -157,6 +157,15 @@ fn context_snapshot_as_system_prompt_wraps_assembled_content() {
     assert!(system_prompt.contains(&snapshot.assembled_content));
     assert!(system_prompt.len() > snapshot.assembled_content.len());
 
+    // Facts about the workspace are not guessed, and general questions are still answered
+    // (issue #141). Both rules come before the context.
+    let rules = system_prompt
+        .strip_suffix(&snapshot.assembled_content)
+        .expect("the context comes last");
+    assert!(rules.contains("say so instead of guessing"), "{rules}");
+    assert!(rules.contains("from your own knowledge"), "{rules}");
+    assert!(rules.contains("not from the workspace"), "{rules}");
+
     let _ = fs::remove_dir_all(&paths.root);
 }
 

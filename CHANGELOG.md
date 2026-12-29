@@ -15,6 +15,12 @@ bump pull request renames that section to the new version (see `docs/release.md`
 - `ai-workspace --version` (or `-V`, `-v`) prints the version and exits; before, it opened the
   window. On Windows the output has to be piped to be seen (see the user guide, "On Windows").
 
+### Changed
+
+- Chat answers general questions, such as what a command does, from the model's own knowledge
+  and is told to say that the answer is not from the workspace. Before, some models refused
+  because no note covered it. Facts about your workspace still come from your notes only.
+
 ## [1.3.0] - 2026-12-29
 
 ### Added
