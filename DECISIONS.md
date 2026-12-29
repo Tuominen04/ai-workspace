@@ -900,7 +900,7 @@ Reason
 The fixed 12,000-byte budget was larger than the window Ollama actually used, so a long prompt
 pushed the reply out; Ollama silently dropped the start of the prompt, where the context sits.
 A larger window costs memory, so 32k is the default rather than the model's full window, and a
-project can lower or raise it. The runtime abstraction in v1.3 keeps the same idea: a window
+project can lower or raise it. The runtime abstraction (now planned for v1.4) keeps the same idea: a window
 chosen by the app and passed to whichever runtime runs the model (for llama.cpp, `--ctx-size`).
 
 Status
@@ -981,6 +981,28 @@ Reason
 
 The permission file lives in the project folder, so a folder received from someone else could
 carry grants the person never gave.
+
+Status
+
+Accepted
+
+---
+
+## ADR-0027
+
+1.3.0 is released with a reduced checklist. An exception for this release to ADR-0016,
+ADR-0018 and point 3 of ADR-0025. Decided with the maintainer.
+
+1. **Not run:** the checklist's sections 5 (other Linux systems) and 6 (Windows 11). Their boxes
+   stay empty in `docs/checklist/v1.3.0.md`.
+2. **Instead:** the CI release tests on Ubuntu, Fedora and Windows, and the release tests on the
+   maintainer's Fedora machine, with the results in that checklist.
+3. **The release notes say what was not tested.** Later releases use the full checklist again
+   unless a new decision changes it.
+
+Reason
+
+The test machines were not available, and CI covers part of what they check.
 
 Status
 

@@ -50,6 +50,12 @@ For the chat in the container, the model must be in the container's volume once 
 
 - [ ] Every check passed, none skipped. Report: `~/ai-local/release/v<version>/run-…/report.md` (attach it).
 
+### In CI
+
+The release pull request also runs these tests on GitHub's runners, against the packages it built (`app-tests.yml`, a trial, ADR-0025): Ubuntu 24.04 with the `.deb`, Fedora 44 in a container with the `.rpm`, and Windows (`windows-2022`, with an older WebView2 than people have) with the setup `.exe`, all with `qwen3:1.7b`. They do not replace any step of this checklist: Podman, Debian, openSUSE, the AppImage and Windows 11 are not covered.
+
+- [ ] The **linux**, **fedora** and **windows** app-tests jobs of the pull request's **Packages** run have finished, and their reports are read (artifacts `app-tests-linux`, `app-tests-fedora` and `app-tests-windows`). Skipped there: **Ollama in Podman** everywhere, and the stopped-Ollama checks on Fedora and Windows. Any failure also fails on your own machine, or its cause is understood and noted here.
+
 ## 3. By hand
 
 What the release tests cannot judge or reach.
