@@ -228,9 +228,11 @@ public static class AiwConsole {
 }
 
 /** Starts a program in a process group of its own (Linux), or without a console window
- * (Windows), so `stopTree` can stop it with everything it started. */
-export function spawnTree(command, args, env) {
-  return spawn(command, args, { env, stdio: "ignore", detached: !WINDOWS, windowsHide: true });
+ * (Windows), so `stopTree` can stop it with everything it started. With `log` (an open file
+ * descriptor), its output goes there. */
+export function spawnTree(command, args, env, log) {
+  const stdio = log === undefined ? "ignore" : ["ignore", log, log];
+  return spawn(command, args, { env, stdio, detached: !WINDOWS, windowsHide: true });
 }
 
 /** Stops a program started with `spawnTree` and everything it started. */

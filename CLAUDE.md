@@ -19,7 +19,7 @@ cargo test some_test_name    # run a single test by name (substring match)
 cargo run -- <args>          # run the `ai-workspace` CLI, e.g. `cargo run -- status`
 ```
 
-These build only the core and the CLI (`default-members`). The desktop app needs WebKitGTK and Node; from `desktop/`: `npm ci`, `npm run tauri dev` to run it, and `npm run lint && npm run typecheck && npm test && npm run build`, `npm run bindings` (shell tests, regenerates `src/lib/bindings/`), `npm run e2e` (browser checks with a stub engine) to check it. See `docs/desktop.md`. `npm run app-tests` runs the release tests and is only for the maintainer's machines, never CI (`desktop/app-tests/README.md`).
+These build only the core and the CLI (`default-members`). The desktop app needs WebKitGTK and Node; from `desktop/`: `npm ci`, `npm run tauri dev` to run it, and `npm run lint && npm run typecheck && npm test && npm run build`, `npm run bindings` (shell tests, regenerates `src/lib/bindings/`), `npm run e2e` (browser checks with a stub engine) to check it. See `docs/desktop.md`. `npm run app-tests` runs the release tests, on the maintainer's machines and in the `app-tests.yml` trial only (`desktop/app-tests/README.md`).
 
 Before committing run `scripts/check.sh` (core and interface), or with `shell`, `e2e` or `all` when you changed those; `.github/workflows/ci.yml` is what CI runs, on Linux and Windows. Documentation-only pull requests skip the work through `.github/workflows/changes.yml`; never use `paths-ignore` on those workflows, or the required checks stop reporting. GitHub settings: `docs/repository-settings.md`.
 
