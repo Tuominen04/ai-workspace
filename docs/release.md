@@ -128,7 +128,8 @@ Three jobs:
   all four files. The same workflow runs on pull requests that change the
   packaging, and on release pull requests (those with the filled-in checklist,
   `docs/checklist/v<version>.md`), so the files can be downloaded from that run
-  and tried before a release. Those pull requests also run the release tests on
+  and tried before a release. A newer push to the same pull request cancels the
+  older run; a run for a tag is never cancelled. Those pull requests also run the release tests on
   Ubuntu, Fedora and Windows (`app-tests.yml`, a trial, spec 015); read their reports, but
   they do not replace the checklist.
 - **draft** (write access): takes the finished files, attests their build
