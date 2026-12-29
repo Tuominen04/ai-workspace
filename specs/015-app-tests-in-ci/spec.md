@@ -16,7 +16,7 @@ for the release pull request, could replace much of that work.
   requests) and when the Packages workflow is started by hand. Never on a tag, so they cannot
   stop a release.
 - Ubuntu 24.04 with the `.deb` and Fedora 44 with the `.rpm`, each in a virtual display, and
-  Windows with the setup `.exe`. GitHub has no Fedora runner, so Fedora runs in a container on
+  Windows with the setup `.exe` (on `windows-2022`; see ADR-0025). GitHub has no Fedora runner, so Fedora runs in a container on
   the Ubuntu runner. There is no systemd in it, so, as on Windows, Ollama runs as `ollama serve`
   and the checks that stop it skip.
 - A pinned Ollama, checked against its SHA-256, and the model `qwen3:1.7b` on the CPU.
