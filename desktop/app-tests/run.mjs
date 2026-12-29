@@ -1,5 +1,6 @@
 // The release tests (spec 011, ADR-0018): the release checklist's mechanical steps, run
-// against the real app through WebDriver. Only on the maintainer's own machines, by name:
+// against the real app through WebDriver. By name, on the maintainer's own machines, and in the
+// app-tests workflow (spec 015, ADR-0025):
 //
 //   npm run app-tests -- --model qwen3:1.7b            the installed app (.rpm or .deb)
 //   npm run app-tests -- --app ~/Downloads/ai-workspace-1.1.0-x86_64.AppImage
@@ -19,7 +20,7 @@
 // connections are watched throughout (network.mjs), and at the end the app is started once
 // more directly and left alone for a while (the idle check). See README.md.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -48,8 +49,9 @@ const IDLE_NAME = "idle";
 // WebView2's component updater first asked Microsoft about a minute after launch (ADR-0022).
 const IDLE_SECONDS = 90;
 
-if (process.env.CI) {
-  console.error("The release tests run only on the maintainer's own machines, never in CI (ADR-0018).");
+// The app-tests workflow sets AIW_APP_TESTS_IN_CI; nothing else in CI may start them.
+if (process.env.CI && process.env.AIW_APP_TESTS_IN_CI !== "1") {
+  console.error("The release tests run in CI only from the app-tests workflow (ADR-0025).");
   process.exit(2);
 }
 
@@ -112,7 +114,8 @@ for (const group of groups) {
   // The run's settings, and with ownData its own data folder: the webview's storage (the theme)
   // and, on Linux, the Trash of the delete checks.
   const env = { ...process.env, ...appEnvironment(run, group.ownData), ...(group.env ? group.env({ run }) : {}) };
-  const driverProcess = await startTauriDriver(env);
+  const driverLog = join(run.dir, `tauri-driver-${group.name.replace(/\W+/g, "-").toLowerCase()}.log`);
+  let driverProcess = await startTauriDriver(env, driverLog);
   network.follow(driverProcess.pid);
   // Cut short, the app and tauri-driver are stopped too, before anything else is undone.
   const stopDriver = () => stop(driverProcess);
@@ -136,6 +139,14 @@ for (const group of groups) {
         restart: async () => {
           await quitApp(driver);
           await driver.quit();
+          if (WINDOWS) {
+            // msedgedriver can exit with the app it drove (seen with WebView2 131 on GitHub's
+            // windows-2022), so a restart gets a new tauri-driver and msedgedriver too.
+            stop(driverProcess);
+            await sleep(500);
+            driverProcess = await startTauriDriver(env, driverLog);
+            network.follow(driverProcess.pid);
+          }
           await sleep(1000);
           await driver.start(app);
         },
@@ -304,7 +315,9 @@ function setWorkspace(folders, folder) {
   writeFileSync(join(folders.config, "ai-workspace", "config.toml"), `workspace_root = ${JSON.stringify(folder)}\n`);
 }
 
-async function startTauriDriver(env) {
+/** Starts tauri-driver, its output and that of its WebDriver (msedgedriver says there why a
+ * session could not start) going to `logFile`. */
+async function startTauriDriver(env, logFile) {
   // tauri-driver hands the app to its WebDriver (WebKitWebDriver, or msedgedriver on Windows)
   // on the next port. One left over from an earlier run (cut short, or started by hand) would
   // answer instead and start the app with that run's settings.
@@ -322,7 +335,10 @@ async function startTauriDriver(env) {
     }
   }
   const command = options.hidden ? ["xvfb-run", "-a", "tauri-driver"] : ["tauri-driver"];
-  const child = spawnTree(command[0], [...command.slice(1), "--port", String(options.port), "--native-port", String(nativePort), ...driverArgs], env);
+  const log = openSync(logFile, "a");
+  const child = spawnTree(command[0], [...command.slice(1), "--port", String(options.port), "--native-port", String(nativePort), ...driverArgs], env, log);
+  closeSync(log);
+  child.on("exit", (code, signal) => appendFileSync(logFile, `\n[tauri-driver exited: ${signal ?? code}]\n`));
   const until = Date.now() + 15_000;
   while (Date.now() < until) {
     try {

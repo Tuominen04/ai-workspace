@@ -1,8 +1,9 @@
 # Release tests
 
 The release checklist's mechanical steps, run against the **real app** through WebDriver
-(spec `specs/011-release-app-tests/`, ADR-0018). They run only on your own machines, by name:
-never in CI, and never with `npm test`, `npm run e2e` or `cargo test`. They run on Linux and,
+(spec `specs/011-release-app-tests/`, ADR-0018). They run by name on your own machines, and as a
+trial in CI for packaging and release pull requests (`.github/workflows/app-tests.yml`, spec
+015, ADR-0025); never with `npm test`, `npm run e2e` or `cargo test`. They run on Linux and,
 from 1.2, on Windows 11 (spec 012); what differs on Windows is in
 [On Windows](#on-windows).
 
@@ -149,6 +150,7 @@ Each run gets its own folder, kept after the run:
   config/          the app's per-user settings for this run
   data/            the Trash of the delete checks, and the app's webview storage (the theme)
   <check>.png/.txt a screenshot and the window's text for each failed check
+  tauri-driver-<group>.log  what tauri-driver and its WebDriver said for each group
 ```
 
 The app runs with `XDG_CONFIG_HOME` pointing into the run folder, so your real workspace and

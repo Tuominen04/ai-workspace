@@ -17,6 +17,10 @@ export class Driver {
       method,
       headers: { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+    }).catch((error) => {
+      // fetch says only "fetch failed"; the reason (a refused or reset connection) is its cause.
+      const cause = error.cause?.code ?? error.cause?.message;
+      throw new Error(`WebDriver ${method} ${path}: ${error.message}${cause ? ` (${cause})` : ""}`);
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || (data.value && data.value.error)) {

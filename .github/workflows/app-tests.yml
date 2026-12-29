@@ -1,0 +1,240 @@
+name: App tests
+
+# The release tests (spec 011) against the packages this run built, on GitHub's runners (spec
+# 015, ADR-0025). A trial: not a required check, and packages.yml does not call it for a tag.
+# Read-only. The model and Ollama are downloaded here; the tests themselves download nothing.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  MODEL: qwen3:1.7b
+  OLLAMA_VERSION: v0.40.26
+  OLLAMA_LINUX_SHA256: af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d
+  OLLAMA_WINDOWS_SHA256: 29af00634c3e9122d0c48bc4973b96b5a1fd62ce359b0a25043c36c522bfc891
+  # The runner refuses to start under CI without this (ADR-0025).
+  AIW_APP_TESTS_IN_CI: "1"
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-linux
+          path: ${{ runner.temp }}/packages
+
+      - name: WebDriver and the app
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y webkit2gtk-driver xvfb "$RUNNER_TEMP"/packages/*.deb
+          cargo install tauri-driver --version 2.2.0 --locked
+
+      # A system service, as Ollama's installer sets one up, so --stop-ollama works. Its models
+      # are in a folder of its own: the Ollama the app starts itself must have none.
+      - name: Ollama and the model
+        run: |
+          file="$RUNNER_TEMP/ollama.tar.zst"
+          curl -fsSL -o "$file" "https://github.com/ollama/ollama/releases/download/$OLLAMA_VERSION/ollama-linux-amd64.tar.zst"
+          echo "$OLLAMA_LINUX_SHA256  $file" | sha256sum -c -
+          sudo tar --zstd -xf "$file" -C /usr/local
+          rm "$file"
+          mkdir "$RUNNER_TEMP/models"
+          printf '%s\n' '[Service]' "User=$USER" "Environment=OLLAMA_MODELS=$RUNNER_TEMP/models" \
+            'Environment=OLLAMA_NO_CLOUD=1' 'ExecStart=/usr/local/bin/ollama serve' \
+            | sudo tee /etc/systemd/system/ollama.service >/dev/null
+          sudo systemctl daemon-reload
+          sudo systemctl start ollama
+          timeout 60 sh -c 'until curl -fs http://127.0.0.1:11434/api/version; do sleep 1; done'
+          ollama pull "$MODEL"
+
+      - name: Release tests
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run app-tests -- --model "$MODEL" --hidden --stop-ollama
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app-tests-linux
+          path: |
+            ~/ai-local/release/*/run-*/report.md
+            ~/ai-local/release/*/run-*/*.png
+            ~/ai-local/release/*/run-*/*.txt
+            ~/ai-local/release/*/run-*/*.log
+
+  # Fedora, the maintainer's own system, in a container on the Ubuntu runner: GitHub has no
+  # Fedora runner. No systemd there, so Ollama runs as `ollama serve` and the stopped-Ollama
+  # checks skip, as on Windows. Its models are in a folder of its own: the Ollama the app
+  # starts itself must have none. WebKitGTK's sandbox cannot start in the container.
+  fedora:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: registry.fedoraproject.org/fedora:44
+      options: --shm-size=2g
+    env:
+      WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
+    steps:
+      - name: Fedora's tools
+        run: dnf install -y git gcc tar zstd procps-ng iproute xorg-x11-server-Xvfb webkitgtk6.0
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-linux
+          path: ${{ runner.temp }}/packages
+
+      - name: WebDriver and the app
+        run: |
+          dnf install -y "$RUNNER_TEMP"/packages/*.rpm
+          cargo install tauri-driver --version 2.2.0 --locked
+          command -v WebKitWebDriver xvfb-run ai-workspace
+
+      # One step: Ollama runs as `ollama serve` started here.
+      - name: Release tests
+        run: |
+          file="$RUNNER_TEMP/ollama.tar.zst"
+          curl -fsSL -o "$file" "https://github.com/ollama/ollama/releases/download/$OLLAMA_VERSION/ollama-linux-amd64.tar.zst"
+          echo "$OLLAMA_LINUX_SHA256  $file" | sha256sum -c -
+          tar --zstd -xf "$file" -C /usr/local
+          rm "$file"
+          mkdir "$RUNNER_TEMP/models"
+          OLLAMA_MODELS="$RUNNER_TEMP/models" OLLAMA_NO_CLOUD=1 nohup ollama serve >"$RUNNER_TEMP/ollama.log" 2>&1 &
+          timeout 60 sh -c 'until curl -fs http://127.0.0.1:11434/api/version; do sleep 1; done'
+          ollama pull "$MODEL"
+          cd desktop
+          npm ci
+          npm run app-tests -- --model "$MODEL" --hidden
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app-tests-fedora
+          path: |
+            ~/ai-local/release/*/run-*/report.md
+            ~/ai-local/release/*/run-*/*.png
+            ~/ai-local/release/*/run-*/*.txt
+            ~/ai-local/release/*/run-*/*.log
+
+  # windows-2022, not 2025: msedgedriver cannot attach to the WebView2 of windows-2025 (158),
+  # "DevToolsActivePort file doesn't exist", a Microsoft regression from WebView2 133
+  # (actions/runner-images#14738). windows-2022 keeps WebView2 131. Move back once it is fixed.
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-windows
+          path: packages
+
+      - name: WebDriver and the app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = @(Get-ChildItem packages\*-setup.exe)[0]
+          $run = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "the installer exited with $($run.ExitCode)" }
+          cargo install tauri-driver --version 2.2.0 --locked
+          if ($LASTEXITCODE -ne 0) { throw 'tauri-driver did not install' }
+          # The Edge WebDriver must match WebView2's major version, and the runner image's own
+          # follows its Edge browser, so fetch WebView2's from Microsoft.
+          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $version = (Get-ItemProperty $key).pv
+          Write-Output "WebView2 $version"
+          $zip = Join-Path $env:RUNNER_TEMP 'edgedriver.zip'
+          curl.exe -fsSL -o $zip "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip"
+          if ($LASTEXITCODE -ne 0) { throw "no Edge WebDriver $version to download" }
+          $dir = Join-Path $env:RUNNER_TEMP 'edgedriver'
+          Expand-Archive $zip $dir
+          $signature = Get-AuthenticodeSignature (Join-Path $dir 'msedgedriver.exe')
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw 'msedgedriver.exe is not signed by Microsoft'
+          }
+          Add-Content $env:GITHUB_PATH $dir
+
+      # One step: Ollama runs without its tray app, so the stopped-Ollama checks skip.
+      - name: Release tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'ollama.zip'
+          curl.exe -fsSL -o $zip "https://github.com/ollama/ollama/releases/download/$env:OLLAMA_VERSION/ollama-windows-amd64.zip"
+          if ((Get-FileHash $zip).Hash -ne $env:OLLAMA_WINDOWS_SHA256) { throw 'the Ollama download does not match its SHA-256' }
+          $ollama = Join-Path $env:RUNNER_TEMP 'ollama'
+          Expand-Archive $zip $ollama
+          Remove-Item $zip
+          $env:PATH = "$ollama;$env:PATH"
+          $env:OLLAMA_NO_CLOUD = '1'
+          Start-Process ollama -ArgumentList 'serve' -WindowStyle Hidden
+          $deadline = (Get-Date).AddMinutes(1)
+          while ($true) {
+            try { Invoke-RestMethod http://127.0.0.1:11434/api/version; break }
+            catch { if ((Get-Date) -gt $deadline) { throw }; Start-Sleep 1 }
+          }
+          ollama pull $env:MODEL
+          if ($LASTEXITCODE -ne 0) { throw 'the model did not download' }
+          Set-Location desktop
+          npm ci
+          npm run app-tests -- --model $env:MODEL
+          exit $LASTEXITCODE
+
+      # Why a WebDriver session could not start is only in the driver's output.
+      - name: WebDriver output
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-ChildItem "$HOME\ai-local\release\*\run-*\tauri-driver-*.log" | ForEach-Object {
+            Write-Output "::group::$($_.Name)"; Get-Content $_.FullName; Write-Output '::endgroup::'
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: app-tests-windows
+          path: |
+            ~/ai-local/release/*/run-*/report.md
+            ~/ai-local/release/*/run-*/*.png
+            ~/ai-local/release/*/run-*/*.txt
+            ~/ai-local/release/*/run-*/*.log
