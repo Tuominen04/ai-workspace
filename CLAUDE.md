@@ -44,7 +44,7 @@ A Cargo workspace (ADR-0008). **Before changing a module, read its entry under C
 Rules and traps (clippy, `architecture_tests.rs` and ESLint enforce the printing, stdin, `std::fs` and `invoke` ones):
 
 - The core returns data: it never prints, reads the terminal or names the command. Front ends convert and render.
-- Filesystem access belongs to the core's `paths.rs`/`workspace.rs`/`config.rs` (`context.rs` and `search.rs` read the files they are given). No `std::fs` in `engine.rs`, `session.rs`, `runtime.rs` or the CLI's `src/`.
+- Filesystem access belongs to the core's `paths.rs`/`workspace.rs`/`config.rs` (`context.rs` and `search.rs` read the files they are given). No `std::fs` in `engine.rs`, `session.rs`, `runtime/` or the CLI's `src/`.
 - Canonicalize only with `paths::canonical` (it strips Windows' `\\?\` prefix).
 - In the CLI, build any string naming the command from `COMMAND_NAME`, never a literal.
 - Never edit `desktop/src/lib/bindings/` by hand (`npm run bindings` regenerates it). Only `desktop/src/lib/engine.ts` calls `invoke`.
@@ -72,7 +72,7 @@ These apply regardless of which assistant is editing this repo:
 - Ask a clarifying question instead of guessing when behavior, scope, permissions, or architecture are underspecified — this is a hard rule, not a suggestion.
 - Do not introduce cloud dependencies unless explicitly requested; the project is offline/local-first by design (no telemetry, no automatic writes, no hidden background services — see `SECURITY.md`).
 - Prefer Rust for implementation, Markdown for knowledge/docs, TOML for configuration — don't introduce other formats/languages without reason.
-- Keep filesystem access confined to the core's `paths.rs`/`workspace.rs`/`config.rs`. Don't add `std::fs` calls in `engine.rs`, `session.rs`, `runtime.rs`, or the CLI crate's `src/`.
+- Keep filesystem access confined to the core's `paths.rs`/`workspace.rs`/`config.rs`. Don't add `std::fs` calls in `engine.rs`, `session.rs`, `runtime/`, or the CLI crate's `src/`.
 - Keep printing and terminal input in the CLI crate. New engine behavior goes in the core and returns data; front ends (CLI, desktop) only convert and render.
 
 ## Testing Guidelines (from `CONTRIBUTING.md`)

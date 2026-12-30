@@ -37,10 +37,11 @@ fn filesystem_uses(path: &Path) -> Vec<String> {
 #[test]
 fn filesystem_access_stays_out_of_orchestration_and_front_ends() {
     let core = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut files: Vec<PathBuf> = ["engine.rs", "session.rs", "runtime.rs"]
+    let mut files: Vec<PathBuf> = ["engine.rs", "session.rs"]
         .iter()
         .map(|name| core.join(name))
         .collect();
+    files.extend(rust_files(&core.join("runtime")));
     files.extend(rust_files(&core.join("../../ai-workspace-cli/src")));
 
     let found: Vec<String> = files
