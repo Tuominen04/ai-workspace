@@ -29,7 +29,7 @@ Someone started `llama-server` themselves (from the terminal, as in "Trying llam
 3. **Given** the server reports the model's window (`n_ctx`, from `GET /props?model=<model>` or the loaded model's metadata), **When** the context is built, **Then** the budget follows that window as it does for Ollama (ADR-0023); if it reports none, the fixed budget is used and the panel says the window is unknown.
 4. **Given** a reply that ends with `finish_reason` `length`, **When** it is shown, **Then** the cut-off note appears, as with Ollama.
 5. **Given** the project's model is not one the server lists in `GET /v1/models`, **When** a session opens or a message is sent, **Then** the message names the model and says to put its `.gguf` file in the models folder (not an `ollama pull` command).
-6. **Given** a server that stops answering for five minutes, or sends an error event, **Then** the request fails with a message that says llama.cpp, as the Ollama messages do now.
+6. **Given** a server that stops answering for five minutes, or sends an error event, **Then** the request fails with a message that says llama.cpp, as the Ollama messages do now. **To decide:** five minutes is too short while a large context is being read (see "Measured on the maintainer's laptop"); a server that is still reading must not be reported as failed.
 
 ---
 
@@ -101,6 +101,7 @@ Someone switches between Ollama and llama.cpp, between the installed Ollama and 
 - Another program holds the port and does not answer `/health` as llama.cpp: the session fails with a message naming the port and the setting to change.
 - An older `llama-server` that listens on 8080 by default: the app always passes `--port`, so the default does not matter; for a server started by hand, `port` in `[llama_cpp]` must match.
 - A model too large for memory: llama.cpp's error is shown, as Ollama's are.
+- The graphics driver resets during a request (`device lost on Vulkan0`; seen once, while two benchmarks ran at the same time): the request fails with a message that says the graphics failed and names the **CPU only** choice; the app does not keep waiting.
 - Both Ollama and llama.cpp are installed: only the configured runtime is used or started; the other is never touched.
 - A server started by hand with `--api-key`: out of scope for 1.4 (see below); the app's message for a `401` says the server needs a key the app does not have.
 
@@ -131,10 +132,22 @@ Someone switches between Ollama and llama.cpp, between the installed Ollama and 
 
 Answered by the maintainer's testing (installed with `docs/llama-cpp-install.md`, tried as in the next section), before the implementation pull requests:
 
-1. Does `--list-devices` find the integrated Radeon with the Vulkan release build, and is it faster than the CPU for a 32k-token context? This decides what the user guide recommends.
-2. Does Fedora 45's `llama-server` (b9840) support `--models-dir` (router mode)? If not, FR-007 decides between a newer minimum build and a single-model mode (`-m <models_dir>/<model>.gguf`, restarted when the model changes).
-3. Does a 32,768-token window load for a 4B and an 8B model in 32 GB of memory?
-4. Does `options.num_gpu = 0` keep current Ollama versions on the CPU, and does `--device none` do the same for Fedora 45's `llama-server`? (Checked in the pull request that adds the choice.)
+1. Does `--list-devices` find the integrated Radeon with the Vulkan release build, and is it faster than the CPU for a 32k-token context? This decides what the user guide recommends. **Partly answered:** it is found, and reads the context about 2.3 times as fast as the CPU but writes the reply more slowly (measured with 4,096 tokens, not 32k; see below). Automatic stays the default and the Vulkan build the recommendation.
+2. Does Fedora 45's `llama-server` (b9840) support `--models-dir` (router mode)? If not, FR-007 decides between a newer minimum build and a single-model mode (`-m <models_dir>/<model>.gguf`, restarted when the model changes). **Open:** router mode works on the release build b13815; b9840 is not tested.
+3. Does a 32,768-token window load for a 4B and an 8B model in 32 GB of memory? **Partly answered:** it loads for Qwen3 4B, though only about 1,400 tokens of it were used; 8B is not tested.
+4. Does `options.num_gpu = 0` keep current Ollama versions on the CPU, and does `--device none` do the same for Fedora 45's `llama-server`? (Checked in the pull request that adds the choice.) **Open:** zero layers on the card is not the same as CPU only. In llama.cpp, `-ngl 0` ran at the speed of the graphics, while `-dev none` ran at a clearly different one. So `num_gpu = 0` must be shown to keep Ollama off the card, not assumed to; `--device none` looks right but is not tested on b9840.
+
+### Measured on the maintainer's laptop
+
+2026-12-30, Fedora 45, integrated Radeon (RADV RENOIR), llama.cpp b13815 (Vulkan release build), Qwen3 4B `Q4_K_M`, with `llama-bench -p 4096 -n 64 -r 2`:
+
+| Setup | Runs | Reading the context (`pp4096`) | Writing the reply (`tg64`) |
+| --- | --- | --- | --- |
+| Graphics (`-dev Vulkan0`) | 2 | 55.2 and 61.5 tokens/s | 8.1 and 9.0 tokens/s |
+| Graphics, no layers (`-dev Vulkan0 -ngl 0`) | 1 | 59.0 tokens/s | 8.8 tokens/s |
+| CPU only (`-dev none`) | 2 | 26.1 and 25.5 tokens/s | 11.6 and 11.1 tokens/s |
+
+Estimated from these, not measured: reading a full 32,768-token context takes about 9 minutes with the graphics and 21 on the CPU, and five minutes is enough for about 17,000 and 8,000 tokens. Larger contexts may read more slowly than this. Reusing the context already read, so that a follow-up message does not read it again, therefore matters more than the choice of graphics.
 
 ## Trying llama-server before 1.4
 

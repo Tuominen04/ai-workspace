@@ -26,13 +26,13 @@ is built for the CPU and AMD's ROCm, which does not support most integrated grap
 2. Download and unpack the latest Linux Vulkan build. The
    [releases page](https://github.com/ggml-org/llama.cpp/releases) lists them; the file is
    `llama-<build>-bin-ubuntu-vulkan-x64.tar.gz` and works on Fedora too. For example, build
-   b13806:
+   b13815:
 
    ```bash
    mkdir -p ~/.local/opt && cd ~/.local/opt
-   curl -LO https://github.com/ggml-org/llama.cpp/releases/download/b13806/llama-b13806-bin-ubuntu-vulkan-x64.tar.gz
-   tar -xzf llama-b13806-bin-ubuntu-vulkan-x64.tar.gz
-   ln -sfn ~/.local/opt/llama-b13806 ~/.local/opt/llama.cpp
+   curl -LO https://github.com/ggml-org/llama.cpp/releases/download/b13815/llama-b13815-bin-ubuntu-vulkan-x64.tar.gz
+   tar -xzf llama-b13815-bin-ubuntu-vulkan-x64.tar.gz
+   ln -sfn ~/.local/opt/llama-b13815 ~/.local/opt/llama.cpp
    mkdir -p ~/.local/bin
    ln -sf ~/.local/opt/llama.cpp/llama-server ~/.local/bin/llama-server
    ```
