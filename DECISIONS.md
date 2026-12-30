@@ -1007,3 +1007,28 @@ The test machines were not available, and CI covers part of what they check.
 Status
 
 Accepted
+
+---
+
+## ADR-0028
+
+The runtime is a module with one part per backend, and llama.cpp is the second backend in 1.4
+(`specs/016-llama-cpp-runtime/`).
+
+1. **Layout.** `runtime/mod.rs` holds what a session uses (`RuntimeManager`, the chat types);
+   `runtime/ollama.rs` holds everything about Ollama; `runtime/process.rs` starts programs.
+   llama.cpp gets its own file next to `ollama.rs`.
+2. **Dispatch.** `RuntimeManager` picks the backend with an `enum` and `match`, not a trait
+   object: both backends are known at compile time.
+3. **One runtime per workspace**, chosen by `runtime` in `workspace.toml`. Ollama stays the
+   default and behaves as before.
+4. **Local only.** Every backend is reached on `127.0.0.1`, and the app downloads no models.
+
+Reason
+
+One file held starting Ollama, its API and the shared types; a second runtime in the same file
+would have mixed two APIs together.
+
+Status
+
+Accepted

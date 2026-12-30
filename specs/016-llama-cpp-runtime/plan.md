@@ -49,7 +49,10 @@ Option<PathBuf>, port: u16 (9931), server: Option<String> }`, not written when d
 | Cut off | `done_reason: "length"` | `finish_reason: "length"` |
 | Window per request | `options.num_ctx` | not sent: fixed by `--ctx-size` at start |
 
-The five-minute wait for the next piece and the ten-second connect wait stay the same.
+The ten-second connect wait stays. The five-minute wait for the next piece starts with the first
+piece; before it, the request waits as long as `/health` answers (spec, User Story 1, scenario 6;
+provisional). Pull request 2 checks that `llama-server` answers `/health` while it reads a long
+context.
 
 ### Starting llama-server
 
@@ -92,9 +95,10 @@ case. No new `invoke`s beyond what the bindings regenerate.
 ## Pull requests, in order
 
 0. **This one**: the spec, this plan and `docs/llama-cpp-install.md` (documentation only).
-1. **Split `runtime.rs`, no behavior change**: the `runtime/` module, `Backend` with only
-   Ollama, the label and hint methods. All existing tests pass unchanged. ADR-0028 and
-   `ARCHITECTURE.md` (Runtime Abstraction, Module details).
+1. **Split `runtime.rs`, no behavior change**: the `runtime/` module (`mod.rs`, `ollama.rs`,
+   `process.rs`). A pure move: the public paths and all behavior stay. ADR-0028 and
+   `ARCHITECTURE.md` (Module details). `Backend` and the label and hint methods arrive with
+   pull request 2, where there are two backends to tell apart.
 2. **llama.cpp, using a running server** (User Story 1): config keys, `runtime/llama_cpp.rs`,
    CLI output. Tests in `runtime_tests.rs` against a small local HTTP server in the test (as
    the existing `slow_server`): health, models, window, SSE streaming, `length`, error event,
