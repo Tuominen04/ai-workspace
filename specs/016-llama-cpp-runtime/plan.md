@@ -49,7 +49,10 @@ Option<PathBuf>, port: u16 (9931), server: Option<String> }`, not written when d
 | Cut off | `done_reason: "length"` | `finish_reason: "length"` |
 | Window per request | `options.num_ctx` | not sent: fixed by `--ctx-size` at start |
 
-The five-minute wait for the next piece and the ten-second connect wait stay the same.
+The ten-second connect wait stays. The five-minute wait for the next piece starts with the first
+piece; before it, the request waits as long as `/health` answers (spec, User Story 1, scenario 6;
+provisional). Pull request 2 checks that `llama-server` answers `/health` while it reads a long
+context.
 
 ### Starting llama-server
 

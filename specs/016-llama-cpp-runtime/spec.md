@@ -29,7 +29,7 @@ Someone started `llama-server` themselves (from the terminal, as in "Trying llam
 3. **Given** the server reports the model's window (`n_ctx`, from `GET /props?model=<model>` or the loaded model's metadata), **When** the context is built, **Then** the budget follows that window as it does for Ollama (ADR-0023); if it reports none, the fixed budget is used and the panel says the window is unknown.
 4. **Given** a reply that ends with `finish_reason` `length`, **When** it is shown, **Then** the cut-off note appears, as with Ollama.
 5. **Given** the project's model is not one the server lists in `GET /v1/models`, **When** a session opens or a message is sent, **Then** the message names the model and says to put its `.gguf` file in the models folder (not an `ollama pull` command).
-6. **Given** a server that stops answering for five minutes, or sends an error event, **Then** the request fails with a message that says llama.cpp, as the Ollama messages do now. **To decide:** five minutes is too short while a large context is being read (see "Measured on the maintainer's laptop"); a server that is still reading must not be reported as failed.
+6. **Given** a reply that has started, **When** nothing more arrives for five minutes, or the server sends an error event, **Then** the request fails with a message that says llama.cpp, as the Ollama messages do now. **Given** the server is still reading the context (no piece of the reply yet), **Then** there is no time limit while `GET /health` answers; if it stops answering, the request fails. *Provisional, to confirm in review:* the maintainer has not decided this yet (see "Measured on the maintainer's laptop" for why five minutes from the start is too short).
 
 ---
 
