@@ -22,4 +22,8 @@ initialized: boolean,
 /**
  * The system the app runs on.
  */
-platform: Platform, };
+platform: Platform, 
+/**
+ * The app's version, with the commit it was built from when known.
+ */
+app_version: string, };

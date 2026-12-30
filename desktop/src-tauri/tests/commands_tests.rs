@@ -39,6 +39,19 @@ fn status_lists_projects_and_says_where_the_root_came_from() {
         Platform::Linux
     };
     assert_eq!(status.platform, expected);
+    // The version alone, or with the commit when the build could read it from git.
+    let commit = status
+        .app_version
+        .strip_prefix(env!("CARGO_PKG_VERSION"))
+        .expect("the version comes first");
+    if !commit.is_empty() {
+        let hash = commit
+            .strip_prefix(" (")
+            .and_then(|rest| rest.strip_suffix(')'))
+            .expect("the commit is in parentheses");
+        assert!(hash.len() >= 7, "{hash}");
+        assert!(hash.chars().all(|c| c.is_ascii_hexdigit()), "{hash}");
+    }
 
     let details = commands::project_details(&engine, "router").expect("details should load");
     assert_eq!(details.description, "Firewall notes");

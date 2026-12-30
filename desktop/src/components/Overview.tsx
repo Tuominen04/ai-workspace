@@ -13,6 +13,7 @@ import { useLoad } from "../lib/useLoad";
 import { modelPlaces, trashWords } from "../lib/system";
 import { counted, dateText, renameHint } from "../lib/words";
 import { BaseDialog } from "./BaseDialog";
+import { CopyText } from "./CopyText";
 import { InlineText } from "./InlineText";
 import { Failure } from "./Failure";
 import { InitButton } from "./InitButton";
@@ -96,6 +97,10 @@ export function Overview({
           <dd className="path">{status.projects_dir}</dd>
           <dt>Projects</dt>
           <dd>{counted(status.projects.length, "project")}</dd>
+          <dt>Version</dt>
+          <dd>
+            <CopyText text={status.app_version} label="version" />
+          </dd>
         </dl>
       </section>
     );

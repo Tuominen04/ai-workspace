@@ -118,6 +118,15 @@ impl Platform {
     }
 }
 
+/// The app's version and, when `build.rs` could read it, the commit: `1.3.0 (aa620c4)`.
+fn app_version() -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    match option_env!("AIW_COMMIT") {
+        Some(commit) => format!("{version} ({commit})"),
+        None => version.to_string(),
+    }
+}
+
 /// The workspace at a glance: where it is, why that folder, and its projects.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export, export_to = "../../src/lib/bindings/")]
@@ -135,6 +144,8 @@ pub struct WorkspaceStatus {
     pub initialized: bool,
     /// The system the app runs on.
     pub platform: Platform,
+    /// The app's version, with the commit it was built from when known.
+    pub app_version: String,
 }
 
 impl WorkspaceStatus {
@@ -153,6 +164,7 @@ impl WorkspaceStatus {
             archived,
             initialized: true,
             platform: Platform::current(),
+            app_version: app_version(),
         }
     }
 

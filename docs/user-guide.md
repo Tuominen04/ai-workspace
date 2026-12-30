@@ -360,7 +360,11 @@ standard folders and `Config/workspace.toml`.
 
 ## When something goes wrong
 
-To see which version you have, run `ai-workspace --version` in a terminal (for the AppImage, its
+To see which version you have, open **Whole workspace** → **Overview**. **Version** also shows the
+last commit the app was built from, so two builds of the same version can be told apart (changes
+not yet committed do not show); click it to copy it into a bug report.
+
+If the window does not open, or the folder has no workspace yet, run `ai-workspace --version` in a terminal (for the AppImage, its
 file name with `--version`). It prints the version without opening the window. On Windows, see
 [On Windows](#on-windows).
 
