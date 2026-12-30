@@ -17,6 +17,18 @@ check("the sidebar no longer shows the folder path", !(await page.locator(".side
 check("the whole workspace has its own tabs", JSON.stringify(await tabNames()) === JSON.stringify(["Overview", "Validation", "Search", "Configuration"]), JSON.stringify(await tabNames()));
 check("the whole workspace's Overview says where the folder came from", (await page.locator(".content").textContent()).includes("Chosen by"));
 
+await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+const version = page.getByRole("button", { name: "Copy version 1.3.0 (aa620c4)" });
+const iconOpacity = () => version.locator(".copy-icon").evaluate((icon) => getComputedStyle(icon).opacity);
+check("the Overview shows the version and commit", (await version.textContent()) === "1.3.0 (aa620c4)");
+check("the copy icon is hidden until the version is pointed at", (await iconOpacity()) === "0");
+await version.hover();
+check("pointing at the version shows the copy icon", (await iconOpacity()) === "1");
+if (SHOTS) await page.screenshot({ path: `${SHOTS}/version.png` });
+await version.click();
+await page.getByText("Copied", { exact: true }).waitFor();
+check("clicking the version copies it", (await page.evaluate(() => navigator.clipboard.readText())) === "1.3.0 (aa620c4)");
+
 await page.getByRole("tab", { name: "Validation" }).click();
 await page.locator(".verdict").waitFor();
 const validation = await page.locator(".content").textContent();

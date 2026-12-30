@@ -14,6 +14,8 @@ bump pull request renames that section to the new version (see `docs/release.md`
 
 - `ai-workspace --version` (or `-V`, `-v`) prints the version and exits; before, it opened the
   window. On Windows the output has to be piped to be seen (see the user guide, "On Windows").
+- The whole workspace's Overview shows the app's version and the commit it was built from. Click
+  it to copy it.
 
 ### Changed
 

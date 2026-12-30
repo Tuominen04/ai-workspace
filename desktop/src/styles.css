@@ -1071,6 +1071,35 @@ label.base-row {
   color: var(--accent);
 }
 
+/* Text that is copied by clicking it; the icon shows when pointed at. */
+.copy-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.copy-text + [role="status"] {
+  margin-left: 6px;
+}
+
+.copy-icon {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.3;
+  opacity: 0;
+}
+
+.copy-text:hover .copy-icon,
+.copy-text:focus-visible .copy-icon {
+  opacity: 1;
+}
+
 .text-editor {
   display: flex;
   flex-direction: column;

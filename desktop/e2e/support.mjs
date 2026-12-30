@@ -21,6 +21,7 @@ export const FIXTURE = {
     platform: "linux",
     root: "/home/me/AI",
     root_source: "user config file /home/me/.config/ai-workspace/config.toml",
+    app_version: "1.3.0 (aa620c4)",
     base: "/home/me/AI/Base",
     projects_dir: "/home/me/AI/Projects",
     projects: [
