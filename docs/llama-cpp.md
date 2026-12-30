@@ -7,19 +7,7 @@ this page is for installing it now and trying it on its own, so that 1.4 can be 
 machines. The app's own steps (choosing the runtime, the models folder) will be added to the
 [user guide](user-guide.md) with 1.4.
 
-## Next to Ollama
-
-llama.cpp and Ollama can both stay installed. They are separate programs with their own
-models and their own ports: Ollama answers on `127.0.0.1:11434`, and on this page
-`llama-server` answers on `127.0.0.1:9931`. Run one at a time on a laptop, though: each loaded
-model takes its own memory (a 4B model about 3 GB, an 8B model about 6 GB, more with a large
-context window). Ollama unloads an idle model after five minutes; to free it at once, run
-`ollama stop <model>`, or stop the service with `sudo systemctl stop ollama`.
-
-Models are not shared: Ollama keeps its downloads in its own store, and llama.cpp reads plain
-`.gguf` files. The same model has to be downloaded once for each.
-
-## Fedora and other Linux
+## Linux
 
 There are two ways. The release build from llama.cpp is recommended on a computer with
 integrated Radeon graphics (such as a ThinkPad with a Ryzen 5000U), because it can use the
@@ -118,7 +106,7 @@ Start the server with the model and a 32,768-token window, the window AI Workspa
 llama-server -m ~/llama-models/Qwen3-4B-Q4_K_M.gguf -c 32768 --host 127.0.0.1 --port 9931
 ```
 
-Wait until it prints "listening on http://localhost:9931" (loading the model takes a few
+Wait until it prints "listening on <http://localhost:9931>" (loading the model takes a few
 seconds). Then, in another terminal:
 
 ```bash
