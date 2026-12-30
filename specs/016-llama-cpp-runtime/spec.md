@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: The maintainer, after 1.3.0: v1.4 is the runtime abstraction from the roadmap, with llama.cpp (`llama-server`) as the second runtime next to Ollama. They are installing llama.cpp now on their Fedora laptop to test, and keep Ollama installed too (one runs at a time). The installation guide is `docs/llama-cpp.md`. Added after the first draft: the runtime, how it runs and whether the graphics card is used are chosen in the app, not by editing files; a choice that cannot work on this system stays visible, greyed out, with the reason (for example Podman on Windows). Checked against llama.cpp build b13806 (2026-12-29) and Fedora 45's package (b9840). The design is in `plan.md`; the decision will be recorded as ADR-0028 when the first implementation pull request lands.
+**Input**: The maintainer, after 1.3.0: v1.4 is the runtime abstraction from the roadmap, with llama.cpp (`llama-server`) as the second runtime next to Ollama. They are installing llama.cpp now on their Fedora laptop to test, and keep Ollama installed too (one runs at a time). The installation guide is `docs/llama-cpp-install.md`. Added after the first draft: the runtime, how it runs and whether the graphics card is used are chosen in the app, not by editing files; a choice that cannot work on this system stays visible, greyed out, with the reason (for example Podman on Windows). Checked against llama.cpp build b13806 (2026-12-29) and Fedora 45's package (b9840). The design is in `plan.md`; the decision will be recorded as ADR-0028 when the first implementation pull request lands.
 
 ## Why
 
@@ -16,7 +16,7 @@ Ollama is the only runtime the app can use. llama.cpp is what Ollama is built on
 
 ### User Story 1 - Chat through a llama-server that is running (Priority: P1)
 
-Someone started `llama-server` themselves (from the terminal, as in `docs/llama-cpp.md`) and set the workspace to use llama.cpp. Chats work as they do with Ollama.
+Someone started `llama-server` themselves (from the terminal, as in "Trying llama-server before 1.4" below) and set the workspace to use llama.cpp. Chats work as they do with Ollama.
 
 **Why this priority**: It is the smallest useful step and needs nothing from the app but talking to the server.
 
@@ -114,7 +114,7 @@ Someone switches between Ollama and llama.cpp, between the installed Ollama and 
 - **FR-005**: The app never downloads models or llama.cpp itself.
 - **FR-006**: Ollama and Ollama in Podman behave exactly as in 1.3 when `runtime` is `"ollama"` or `"podman"`.
 - **FR-007**: The oldest supported `llama-server` is the one in the current Fedora release (b9840 on Fedora 45); options the app passes must exist there.
-- **FR-008**: The README, user guide (Models, Privacy, When something goes wrong), `docs/runtime.md`, `docs/workspace-format.md` and `docs/llama-cpp.md` describe the result; CHANGELOG lines are added.
+- **FR-008**: The README, user guide (Models, Privacy, When something goes wrong), `docs/runtime.md`, `docs/workspace-format.md` and `docs/llama-cpp-install.md` describe the result; CHANGELOG lines are added.
 
 ## Out of scope for 1.4
 
@@ -129,12 +129,56 @@ Someone switches between Ollama and llama.cpp, between the installed Ollama and 
 
 ## Open questions
 
-Answered by the maintainer's testing with `docs/llama-cpp.md`, before the implementation pull requests:
+Answered by the maintainer's testing (installed with `docs/llama-cpp-install.md`, tried as in the next section), before the implementation pull requests:
 
 1. Does `--list-devices` find the integrated Radeon with the Vulkan release build, and is it faster than the CPU for a 32k-token context? This decides what the user guide recommends.
 2. Does Fedora 45's `llama-server` (b9840) support `--models-dir` (router mode)? If not, FR-007 decides between a newer minimum build and a single-model mode (`-m <models_dir>/<model>.gguf`, restarted when the model changes).
 3. Does a 32,768-token window load for a 4B and an 8B model in 32 GB of memory?
 4. Does `options.num_gpu = 0` keep current Ollama versions on the CPU, and does `--device none` do the same for Fedora 45's `llama-server`? (Checked in the pull request that adds the choice.)
+
+## Trying llama-server before 1.4
+
+After installing (`docs/llama-cpp-install.md`), these steps show that `llama-server` works on its own and answer the open questions above. Ollama can stay installed; run a model in only one of them at a time, since each loaded model takes its own memory.
+
+1. **A model.** Qwen3 4B in its 2.5 GB `Q4_K_M` file is enough; keep `.gguf` files in one folder outside the workspace (on Windows, download the same address with a browser):
+
+   ```bash
+   mkdir -p ~/llama-models
+   curl -L -o ~/llama-models/Qwen3-4B-Q4_K_M.gguf \
+     https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf
+   ```
+
+   A smaller first try: `Qwen/Qwen3-1.7B-GGUF`, file `Qwen3-1.7B-Q8_0.gguf` (1.8 GB).
+
+2. **One model**, with the 32,768-token window the app uses. Always give `--port`: older builds (Fedora's) default to 8080, newer ones to 9931.
+
+   ```bash
+   llama-server -m ~/llama-models/Qwen3-4B-Q4_K_M.gguf -c 32768 --host 127.0.0.1 --port 9931
+   ```
+
+   When it prints that it is listening on port 9931, in another terminal (`curl.exe` on Windows):
+
+   ```bash
+   curl http://127.0.0.1:9931/health
+   curl http://127.0.0.1:9931/v1/chat/completions \
+     -H "Content-Type: application/json" \
+     -d '{"messages":[{"role":"user","content":"Say hello in Finnish."}]}'
+   ```
+
+   The first prints `{"status":"ok"}`, the second a JSON answer. `http://127.0.0.1:9931` in a browser is llama.cpp's own chat page. Ctrl+C stops it.
+
+3. **A models folder** (router mode, what the app is planned to start):
+
+   ```bash
+   llama-server --models-dir ~/llama-models -c 32768 --host 127.0.0.1 --port 9931
+   curl http://127.0.0.1:9931/v1/models
+   ```
+
+   Each file is listed by its name without `.gguf` (`Qwen3-4B-Q4_K_M`), "unloaded"; a chat request with that `model` loads it.
+
+4. **Note:** the build and how it was installed (`llama-server --version`); whether `--list-devices` found the graphics and the `tokens per second` the server prints for each answer; whether step 3 works on that build; whether the 32k window loads, and the memory it takes (System Monitor).
+
+Keep `--host 127.0.0.1`: `llama-server` accepts requests from any web page in the browser and has no password unless given `--api-key` (FR-004). With `-m` or `--models-dir` it reads only local files; its `-hf` option downloads from Hugging Face, which the app never uses (FR-005).
 
 ## Success Criteria
 

@@ -20,7 +20,7 @@ bump pull request renames that section to the new version (see `docs/release.md`
 ### Changed
 
 - The documentation has a guide to installing llama.cpp on Fedora, other Linux systems and
-  Windows (`docs/llama-cpp.md`), to try it ahead of 1.4, which is planned to support it next
+  Windows (`docs/llama-cpp-install.md`), to try it ahead of 1.4, which is planned to support it next
   to Ollama.
 - Chat answers general questions, such as what a command does, from the model's own knowledge
   and is told to say that the answer is not from the workspace. Before, some models refused

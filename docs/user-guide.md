@@ -134,7 +134,7 @@ your notes are added after its rules. See Ollama's
 [Modelfile reference](https://docs.ollama.com/modelfile) to make one.
 
 **llama.cpp.** The app uses only Ollama for now. Support for llama.cpp is planned for 1.4; to
-install it now and try it on its own, next to Ollama, see [Installing llama.cpp](llama-cpp.md).
+install it now, next to Ollama, see [Installing llama.cpp](llama-cpp-install.md).
 
 ## Running Ollama in Podman
 

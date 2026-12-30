@@ -219,4 +219,4 @@ and each project picks a model from that folder. The runtime, how it is started 
 graphics card is used are chosen in **Configuration** instead of by editing files; choices that
 cannot work on the system, such as Podman on Windows, are shown greyed out with the reason. The runtime code is split so the core does not
 know which runtime answers. Ollama and Ollama in Podman work as before. Installing llama.cpp
-to test it: `docs/llama-cpp.md`.
+to test it: `docs/llama-cpp-install.md`; trying it: the spec.

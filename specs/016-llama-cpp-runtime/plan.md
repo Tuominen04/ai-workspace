@@ -91,7 +91,7 @@ case. No new `invoke`s beyond what the bindings regenerate.
 
 ## Pull requests, in order
 
-0. **This one**: the spec, this plan and `docs/llama-cpp.md` (documentation only).
+0. **This one**: the spec, this plan and `docs/llama-cpp-install.md` (documentation only).
 1. **Split `runtime.rs`, no behavior change**: the `runtime/` module, `Backend` with only
    Ollama, the label and hint methods. All existing tests pass unchanged. ADR-0028 and
    `ARCHITECTURE.md` (Runtime Abstraction, Module details).
